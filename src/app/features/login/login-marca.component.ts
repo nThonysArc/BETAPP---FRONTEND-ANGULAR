@@ -1,14 +1,17 @@
 import { Component } from '@angular/core';
 
+import { LoginAvancesComponent } from './login-avances.component';
+
 /**
- * Franja de marca del login: nombre de la app, título y (en escritorio) dos
- * puntos de lo que hace. Es solo presentación; los colores llegan como variables
+ * Franja de marca del login: nombre de la app, título y (en escritorio) el
+ * carrusel de avances de proceso. Es solo presentación; los colores llegan como variables
  * (--banda-fondo, --banda-texto, --banda-sutil, --motivo-punto) que define el
  * login según el tema activo.
  */
 @Component({
   selector: 'app-login-marca',
   standalone: true,
+  imports: [LoginAvancesComponent],
   template: `
     <header class="marca">
       <svg class="marca__motivo" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
@@ -28,36 +31,10 @@ import { Component } from '@angular/core';
         <h1 class="marca__titulo">Avance de producción</h1>
         <p class="marca__lema">Corte de hora de las líneas de arándano</p>
 
-        <ul class="marca__puntos">
-          @for (p of puntos; track p.titulo) {
-            <li class="punto">
-              <span class="punto__icono">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path [attr.d]="p.trazo" /></svg>
-              </span>
-              <div>
-                <p class="punto__titulo">{{ p.titulo }}</p>
-                <p class="punto__detalle">{{ p.detalle }}</p>
-              </div>
-            </li>
-          }
-        </ul>
+        <app-login-avances class="marca__avances" />
       </div>
     </header>
   `,
   styleUrl: './login-marca.component.scss'
 })
-export class LoginMarcaComponent {
-  /** Datos de dominio, no de diseño: se cambian aquí sin tocar plantilla ni estilos. */
-  protected readonly puntos = [
-    {
-      titulo: 'Variedad, máquina y Kato desde catálogo',
-      detalle: 'Sin texto libre, para que los consolidados no se rompan por errores de tipeo.',
-      trazo: 'M9 6h12M9 12h12M9 18h12M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17'
-    },
-    {
-      titulo: 'Reporte del corte en imagen',
-      detalle: 'La imagen se genera sola, sin armar el formato a mano.',
-      trazo: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 15l5-5 4 4 3-3 6 6M9 8h.01'
-    }
-  ] as const;
-}
+export class LoginMarcaComponent {}
