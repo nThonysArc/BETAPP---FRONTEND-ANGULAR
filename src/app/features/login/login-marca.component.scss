@@ -104,7 +104,7 @@
   }
 
   .marca__textos {
-    max-width: 560px;
+    max-width: 760px;
     margin-block: auto;
   }
 
@@ -113,34 +113,11 @@
     line-height: 1.5rem;
   }
 
-  .marca__titulo {
-    font-size: 3.5rem;
-    line-height: 3.75rem;
-    letter-spacing: -0.02em;
-  }
-
-  .marca__lema {
-    margin-top: var(--space-4);
-    font-size: 1.25rem;
-    line-height: 1.75rem;
-  }
-
-  .marca__avances {
-    display: block;
-    margin-top: var(--space-6);
-  }
-}
-
-// Laptops de poca altura: título en una línea y menos aire, para que el
-// carrusel quede completo sin tener que desplazar la página.
-@media (min-width: 840px) and (max-height: 820px) {
-  .marca {
-    padding-block: var(--space-6);
-  }
-
+  // El carrusel de reportes es el protagonista: el título queda en una línea.
   .marca__titulo {
     font-size: 2.75rem;
     line-height: 3rem;
+    letter-spacing: -0.02em;
   }
 
   .marca__lema {
@@ -150,6 +127,7 @@
   }
 
   .marca__avances {
-    margin-top: var(--space-4);
+    display: block;
+    margin-top: var(--space-5);
   }
 }

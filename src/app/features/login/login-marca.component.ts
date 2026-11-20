@@ -29,7 +29,7 @@ import { LoginAvancesComponent } from './login-avances.component';
       <div class="marca__textos">
         <p class="marca__empresa">Beta Agroindustrial</p>
         <h1 class="marca__titulo">Avance de producción</h1>
-        <p class="marca__lema">Corte de hora de las líneas de arándano</p>
+        <p class="marca__lema">Corte de hora de arándano, espárrago y vid</p>
 
         <app-login-avances class="marca__avances" />
       </div>
