@@ -8,6 +8,7 @@
       "resources": {
         "files": [
           "/favicon.ico",
+          "/favicon-32.png",
           "/index.html",
           "/manifest.webmanifest",
           "/*.css",
