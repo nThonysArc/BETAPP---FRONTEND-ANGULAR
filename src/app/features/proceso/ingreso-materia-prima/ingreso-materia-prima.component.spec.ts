@@ -3,6 +3,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { IngresoMateriaPrimaComponent } from './ingreso-materia-prima.component';
+import { provideIdioma } from '../../../core/config/idioma.providers';
+import { fromIsoDateString, toIsoDateString } from '../../../core/utils/date.util';
 import { IngresoMateriaPrimaService } from '../../../core/services/ingreso-materia-prima.service';
 import { ProcesoDiarioService } from '../../../core/services/proceso-diario.service';
 import { CampanaService } from '../../../core/services/campana.service';
@@ -18,6 +20,7 @@ describe('IngresoMateriaPrimaComponent (pegar desde Excel)', () => {
       imports: [IngresoMateriaPrimaComponent],
       providers: [
         provideNoopAnimations(),
+        provideIdioma(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' } } } },
         { provide: Router, useValue: { navigate: () => undefined } },
         { provide: IngresoMateriaPrimaService, useValue: { listar: () => of([]), actualizar } },
@@ -69,6 +72,7 @@ describe('IngresoMateriaPrimaComponent (totales)', () => {
       imports: [IngresoMateriaPrimaComponent],
       providers: [
         provideNoopAnimations(),
+        provideIdioma(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' } } } },
         { provide: Router, useValue: { navigate: () => undefined } },
         { provide: IngresoMateriaPrimaService, useValue: { listar: () => of([
@@ -96,6 +100,7 @@ describe('IngresoMateriaPrimaComponent (proyeccion de Vid)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideNoopAnimations(),
+        provideIdioma(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' } } } },
         { provide: Router, useValue: { navigate: () => undefined } },
         { provide: IngresoMateriaPrimaService, useValue: { listar: () => of([]), actualizar: () => of({}) } },
@@ -152,6 +157,7 @@ describe('IngresoMateriaPrimaComponent (Vid: stock anterior y sin kilos)', () =>
     TestBed.configureTestingModule({
       providers: [
         provideNoopAnimations(),
+        provideIdioma(),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '5' } } } },
         { provide: Router, useValue: { navigate: () => undefined } },
         { provide: IngresoMateriaPrimaService, useValue: { listar: () => of([]), actualizar } },
@@ -168,7 +174,7 @@ describe('IngresoMateriaPrimaComponent (Vid: stock anterior y sin kilos)', () =>
 
   it('la fecha del stock anterior es por defecto el dia previo del proceso', () => {
     const c = crear('VID').componentInstance;
-    expect(c.stockAnteriorFecha.value).toBe('2026-11-03');
+    expect(toIsoDateString(c.stockAnteriorFecha.value!)).toBe('2026-11-03');
     expect(c.stockAnterior.value).toBeNull();
     expect(c.stockAnteriorCambio).toBeFalse();
   });
@@ -176,7 +182,7 @@ describe('IngresoMateriaPrimaComponent (Vid: stock anterior y sin kilos)', () =>
   it('guarda el stock anterior con la fecha elegida', () => {
     const c = crear('VID').componentInstance;
     c.stockAnterior.setValue(800);
-    c.stockAnteriorFecha.setValue('2026-11-02');
+    c.stockAnteriorFecha.setValue(fromIsoDateString('2026-11-02'));
     expect(c.stockAnteriorCambio).toBeTrue();
     c.guardarStockAnterior();
     expect(actualizarStockAnterior).toHaveBeenCalledWith(5, 800, '2026-11-02');
@@ -195,7 +201,7 @@ describe('IngresoMateriaPrimaComponent (Vid: stock anterior y sin kilos)', () =>
   it('rechaza una fecha que no es anterior a la del proceso', () => {
     const c = crear('VID').componentInstance;
     c.stockAnterior.setValue(100);
-    c.stockAnteriorFecha.setValue('2026-11-04');
+    c.stockAnteriorFecha.setValue(fromIsoDateString('2026-11-04'));
     c.guardarStockAnterior();
     expect(actualizarStockAnterior).not.toHaveBeenCalled();
   });

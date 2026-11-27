@@ -18,7 +18,7 @@ import { InfoConexion, calidadSenal } from './senal.util';
   template: `
     <div class="indicador" [class.abierto]="abierto()">
       <button type="button" class="icono-btn" [class]="nivel()" (click)="abierto.set(!abierto())"
-              [attr.aria-label]="'Estado de conexion: ' + etiqueta()" [attr.aria-expanded]="abierto()"
+              [attr.aria-label]="'Estado de conexión: ' + etiqueta()" [attr.aria-expanded]="abierto()"
               [title]="etiqueta()">
         <mat-icon>{{ icono() }}</mat-icon>
         @if (hayError()) {
@@ -51,7 +51,7 @@ import { InfoConexion, calidadSenal } from './senal.util';
     </div>
   `,
   styles: [`
-    /* Esquina superior derecha, a la altura de la barra de titulo (que reserva este hueco: ver styles). */
+    /* Esquina superior derecha, a la altura de la barra de título (que reserva este hueco: ver styles). */
     .indicador {
       position: fixed; z-index: 2000; right: 10px;
       top: calc(env(safe-area-inset-top, 0px) + 12px);

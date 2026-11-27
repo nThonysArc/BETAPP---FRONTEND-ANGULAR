@@ -108,7 +108,7 @@ export class UsuarioListComponent {
   constructor() {
     this.servicio.catalogo().subscribe({
       next: (c) => this.catalogo.set(c),
-      error: () => this.snackBar.open('Error al cargar el catalogo de permisos', 'Cerrar', { duration: 4000 })
+      error: () => this.snackBar.open('Error al cargar el catálogo de permisos', 'Cerrar', { duration: 4000 })
     });
     this.sedeService.listar().subscribe({
       next: (s) => this.sedes.set(s),

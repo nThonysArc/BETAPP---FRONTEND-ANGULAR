@@ -2,7 +2,7 @@
   <button mat-icon-button (click)="volver()">
     <mat-icon>arrow_back</mat-icon>
   </button>
-  <span>Campanas</span>
+  <span>Campañas</span>
 </mat-toolbar>
 
 <div class="contenido">
@@ -10,7 +10,7 @@
     @if (auth.tiene('CATALOGOS_ADMINISTRAR')) {
       <button mat-flat-button color="primary" (click)="abrirNuevaCampana()">
         <mat-icon>add</mat-icon>
-        Nueva campana
+        Nueva campaña
       </button>
     }
 
@@ -23,7 +23,7 @@
   </div>
 
   @if (cargando()) {
-    <app-loading-spinner mensaje="Cargando campanas..." />
+    <app-loading-spinner mensaje="Cargando campañas..." />
   } @else {
     <table mat-table [dataSource]="campanas()" class="tabla tabla-apilada">
       <ng-container matColumnDef="nombre">
@@ -42,18 +42,18 @@
       </ng-container>
 
       <ng-container matColumnDef="anio">
-        <th mat-header-cell *matHeaderCellDef>Anio</th>
-        <td mat-cell *matCellDef="let c" data-label="Anio">{{ c.anio }}</td>
+        <th mat-header-cell *matHeaderCellDef>Año</th>
+        <td mat-cell *matCellDef="let c" data-label="Año">{{ c.anio }}</td>
       </ng-container>
 
       <ng-container matColumnDef="fechaInicio">
         <th mat-header-cell *matHeaderCellDef>Inicio</th>
-        <td mat-cell *matCellDef="let c" data-label="Inicio">{{ c.fechaInicio }}</td>
+        <td mat-cell *matCellDef="let c" data-label="Inicio">{{ c.fechaInicio | date: 'dd/MM/yyyy' }}</td>
       </ng-container>
 
       <ng-container matColumnDef="fechaFin">
         <th mat-header-cell *matHeaderCellDef>Fin</th>
-        <td mat-cell *matCellDef="let c" data-label="Fin">{{ c.fechaFin ?? '-' }}</td>
+        <td mat-cell *matCellDef="let c" data-label="Fin">{{ (c.fechaFin | date: 'dd/MM/yyyy') ?? '-' }}</td>
       </ng-container>
 
       <ng-container matColumnDef="activa">
@@ -75,7 +75,7 @@
             <mat-icon>history</mat-icon>
           </button>
           @if (auth.tiene('CATALOGOS_ADMINISTRAR')) {
-            <button mat-icon-button (click)="verMaquinas(c)" title="Ver maquinas">
+            <button mat-icon-button (click)="verMaquinas(c)" title="Ver máquinas">
               <mat-icon>precision_manufacturing</mat-icon>
             </button>
             <button mat-icon-button (click)="editarCampana(c)" title="Editar">
@@ -99,7 +99,7 @@
     </table>
 
     @if (campanas().length === 0) {
-      <p class="vacio">No hay campanas para mostrar.</p>
+      <p class="vacio">No hay campañas para mostrar.</p>
     }
   }
 </div>

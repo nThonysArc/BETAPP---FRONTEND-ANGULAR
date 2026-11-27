@@ -138,7 +138,7 @@ export class SupervisorListComponent {
       width: '380px',
       data: {
         titulo: 'Desactivar supervisor',
-        mensaje: `Desactivar a "${supervisor.nombreCompleto}"? Dejara de aparecer al elegir supervisor, pero se conserva en los cortes ya registrados.`,
+        mensaje: `¿Desactivar a "${supervisor.nombreCompleto}"? Dejará de aparecer al elegir supervisor, pero se conserva en los cortes ya registrados.`,
         textoConfirmar: 'Desactivar',
         color: 'warn'
       }

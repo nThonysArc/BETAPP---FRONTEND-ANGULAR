@@ -152,7 +152,7 @@ export class VariedadListComponent {
       width: '360px',
       data: {
         titulo: 'Desactivar variedad',
-        mensaje: `Desactivar la variedad "${variedad.nombre}"?`,
+        mensaje: `¿Desactivar la variedad "${variedad.nombre}"?`,
         textoConfirmar: 'Desactivar',
         color: 'warn'
       }

@@ -77,7 +77,7 @@ export class MaquinaListComponent {
       },
       error: () => {
         this.cargando.set(false);
-        this.snackBar.open('No se pudieron cargar las maquinas', 'Cerrar', { duration: 4000 });
+        this.snackBar.open('No se pudieron cargar las máquinas', 'Cerrar', { duration: 4000 });
       }
     });
   }
@@ -93,11 +93,11 @@ export class MaquinaListComponent {
 
       this.maquinaService.crear(request).subscribe({
         next: () => {
-          this.snackBar.open('Maquina creada', 'Cerrar', { duration: 3000 });
+          this.snackBar.open('Máquina creada', 'Cerrar', { duration: 3000 });
           this.cargarDatos();
         },
         error: (err) => {
-          this.snackBar.open(err.error?.message ?? 'Error al crear la maquina', 'Cerrar', { duration: 4000 });
+          this.snackBar.open(err.error?.message ?? 'Error al crear la máquina', 'Cerrar', { duration: 4000 });
         }
       });
     });
@@ -118,11 +118,11 @@ export class MaquinaListComponent {
 
       this.maquinaService.actualizar(maquina.id, request).subscribe({
         next: () => {
-          this.snackBar.open('Maquina actualizada', 'Cerrar', { duration: 3000 });
+          this.snackBar.open('Máquina actualizada', 'Cerrar', { duration: 3000 });
           this.cargarDatos();
         },
         error: (err) => {
-          this.snackBar.open(err.error?.message ?? 'Error al actualizar la maquina', 'Cerrar', { duration: 4000 });
+          this.snackBar.open(err.error?.message ?? 'Error al actualizar la máquina', 'Cerrar', { duration: 4000 });
         }
       });
     });
@@ -132,8 +132,8 @@ export class MaquinaListComponent {
     const ref = this.dialog.open(ConfirmDialogComponent, {
       width: '360px',
       data: {
-        titulo: 'Desactivar maquina',
-        mensaje: `Desactivar la maquina "${maquina.nombre}"?`,
+        titulo: 'Desactivar máquina',
+        mensaje: `¿Desactivar la máquina "${maquina.nombre}"?`,
         textoConfirmar: 'Desactivar',
         color: 'warn'
       }
@@ -144,11 +144,11 @@ export class MaquinaListComponent {
 
       this.maquinaService.desactivar(maquina.id).subscribe({
         next: () => {
-          this.snackBar.open('Maquina desactivada', 'Cerrar', { duration: 3000 });
+          this.snackBar.open('Máquina desactivada', 'Cerrar', { duration: 3000 });
           this.cargarDatos();
         },
         error: () => {
-          this.snackBar.open('Error al desactivar la maquina', 'Cerrar', { duration: 4000 });
+          this.snackBar.open('Error al desactivar la máquina', 'Cerrar', { duration: 4000 });
         }
       });
     });
@@ -157,11 +157,11 @@ export class MaquinaListComponent {
   reactivar(maquina: Maquina): void {
     this.maquinaService.reactivar(maquina.id).subscribe({
       next: () => {
-        this.snackBar.open('Maquina reactivada', 'Cerrar', { duration: 3000 });
+        this.snackBar.open('Máquina reactivada', 'Cerrar', { duration: 3000 });
         this.cargarDatos();
       },
       error: () => {
-        this.snackBar.open('Error al reactivar la maquina', 'Cerrar', { duration: 4000 });
+        this.snackBar.open('Error al reactivar la máquina', 'Cerrar', { duration: 4000 });
       }
     });
   }

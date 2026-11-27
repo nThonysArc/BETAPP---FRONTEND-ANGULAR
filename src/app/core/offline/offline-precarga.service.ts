@@ -5,6 +5,7 @@ import { CorteService } from '../services/corte.service';
 import { IngresoMateriaPrimaService } from '../services/ingreso-materia-prima.service';
 import { MaquinaKatoService } from '../services/maquina-kato.service';
 import { MaquinaService } from '../services/maquina.service';
+import { ObservacionRapidaService } from '../services/observacion-rapida.service';
 import { ProcesoDiarioService } from '../services/proceso-diario.service';
 import { ProductoService } from '../services/producto.service';
 import { UsuarioService } from '../services/usuario.service';
@@ -35,6 +36,7 @@ export class OfflinePrecargaService {
   private readonly variedades = inject(VariedadService);
   private readonly usuarios = inject(UsuarioService);
   private readonly productos = inject(ProductoService);
+  private readonly observaciones = inject(ObservacionRapidaService);
 
   private enCurso = new Set<number>();
 
@@ -52,6 +54,7 @@ export class OfflinePrecargaService {
             forkJoin({
               productos: ok(this.productos.listar()),
               variedades: ok(this.variedades.listarPorProducto(campana.productoId)),
+              observaciones: ok(this.observaciones.listar(campana.productoId)),
               supervisores: ok(this.usuarios.listarSupervisores()),
               ingresos: ok(this.ingresos.listar(procesoId)),
               plantilla: ok(this.cortes.obtenerPlantillaSiguiente(procesoId)),

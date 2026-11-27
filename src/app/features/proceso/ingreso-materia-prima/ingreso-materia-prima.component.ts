@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { MatCardModule } from '@angular/material/card';
@@ -23,11 +24,14 @@ import { ProductoService } from '../../../core/services/producto.service';
 import { IngresoMateriaPrima } from '../../../core/models/ingreso-materia-prima.model';
 import { Variedad } from '../../../core/models/variedad.model';
 import { FilaPegada, parsearPegado, pareceTabla } from '../../../shared/pegado-excel/pegado-excel.util';
+import { fromIsoDateString, toIsoDateString } from '../../../core/utils/date.util';
 import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading-spinner.component';
+import { CALENDARIO_EN_ESPANOL } from '../../../core/config/calendario-es';
 
 @Component({
   selector: 'app-ingreso-materia-prima',
   standalone: true,
+  providers: [CALENDARIO_EN_ESPANOL],
   imports: [CalculadoraSumasDirective, 
     CommonModule,
     ReactiveFormsModule,
@@ -36,6 +40,7 @@ import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading
     MatIconModule,
     MatFormFieldModule,
     MatInputModule,
+    MatDatepickerModule,
     MatSelectModule,
     MatTableModule,
     MatCardModule,
@@ -153,7 +158,8 @@ export class IngresoMateriaPrimaComponent {
   readonly guardandoStock = signal(false);
   readonly stockAnteriorGuardado = signal<{ jabas: number; fecha: string } | null>(null);
   readonly stockAnterior = new FormControl<number | null>(null, [Validators.min(0)]);
-  readonly stockAnteriorFecha = new FormControl<string>('', [Validators.required]);
+  readonly stockAnteriorFecha = new FormControl<Date | null>(null, [Validators.required]);
+  readonly fechaMinima = new Date(2000, 0, 1);
   private fechaProceso = '';
 
   private stockDe(p: { stockAnteriorJabas?: number | null; stockAnteriorFecha?: string | null }) {
@@ -166,7 +172,8 @@ export class IngresoMateriaPrimaComponent {
   private aplicarStockAlFormulario(p: { fecha: string; stockAnteriorJabas?: number | null; stockAnteriorFecha?: string | null }): void {
     const s = this.stockDe(p);
     this.stockAnterior.setValue(s ? s.jabas : null);
-    this.stockAnteriorFecha.setValue(s?.fecha || diaAnterior(p.fecha));
+    const fecha = s?.fecha || diaAnterior(p.fecha);
+    this.stockAnteriorFecha.setValue(fecha ? fromIsoDateString(fecha) : null);
   }
 
   get stockAnteriorCambio(): boolean {
@@ -174,7 +181,13 @@ export class IngresoMateriaPrimaComponent {
     const v = this.stockAnterior.value;
     const jabas = v === null || v === undefined || (v as unknown) === '' ? null : Number(v);
     if (jabas === null) return g !== null;
-    return g === null || g.jabas !== jabas || g.fecha !== this.stockAnteriorFecha.value;
+    return g === null || g.jabas !== jabas || g.fecha !== this.fechaStockIso();
+  }
+
+  /** La fecha elegida como 'YYYY-MM-DD' ('' si falta o no es valida). */
+  private fechaStockIso(): string {
+    const f = this.stockAnteriorFecha.value;
+    return f && !Number.isNaN(f.getTime()) ? toIsoDateString(f) : '';
   }
 
   guardarStockAnterior(): void {
@@ -182,13 +195,13 @@ export class IngresoMateriaPrimaComponent {
     const bruto = this.stockAnterior.value;
     const jabas = bruto === null || bruto === undefined || (bruto as unknown) === '' ? null : Number(bruto);
     if (jabas !== null && !Number.isFinite(jabas)) return;
-    if (jabas !== null && this.fechaProceso && (this.stockAnteriorFecha.value ?? '') >= this.fechaProceso) {
+    if (jabas !== null && this.fechaProceso && this.fechaStockIso() >= this.fechaProceso) {
       this.snackBar.open('La fecha del stock debe ser anterior a la del proceso', 'Cerrar', { duration: 4000 });
       return;
     }
     this.guardandoStock.set(true);
     this.procesoDiarioService
-      .actualizarStockAnterior(this.procesoDiarioId, jabas, jabas === null ? null : this.stockAnteriorFecha.value)
+      .actualizarStockAnterior(this.procesoDiarioId, jabas, jabas === null ? null : this.fechaStockIso())
       .subscribe({
         next: (proceso) => {
           this.guardandoStock.set(false);

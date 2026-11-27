@@ -1,10 +1,10 @@
-<h2 mat-dialog-title>{{ esEdicion ? 'Editar maquina' : 'Nueva maquina' }}</h2>
+<h2 mat-dialog-title>{{ esEdicion ? 'Editar máquina' : 'Nueva máquina' }}</h2>
 
 <mat-dialog-content>
   <form [formGroup]="form" class="form-grid">
     <mat-form-field appearance="outline">
       <mat-label>Nombre</mat-label>
-      <input matInput formControlName="nombre" placeholder="Ej: MAQUINA 01" />
+      <input matInput formControlName="nombre" placeholder="Ej: MÁQUINA 01" />
       @if (form.get('nombre')?.hasError('required') && form.get('nombre')?.touched) {
         <mat-error>El nombre es obligatorio</mat-error>
       }
@@ -26,7 +26,7 @@
           <mat-option [value]="u.id">{{ u.nombreCompleto }}</mat-option>
         }
       </mat-select>
-      <mat-hint>Solo se propone en el primer corte del dia; cada corte guarda su propio supervisor.</mat-hint>
+      <mat-hint>Solo se propone en el primer corte del día; cada corte guarda su propio supervisor.</mat-hint>
     </mat-form-field>
   </form>
 </mat-dialog-content>

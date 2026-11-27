@@ -80,7 +80,7 @@ export class CampanaListComponent {
       },
       error: () => {
         this.cargando.set(false);
-        this.snackBar.open('No se pudieron cargar las campanas', 'Cerrar', { duration: 4000 });
+        this.snackBar.open('No se pudieron cargar las campañas', 'Cerrar', { duration: 4000 });
       }
     });
   }
@@ -97,11 +97,11 @@ export class CampanaListComponent {
       this.confirmarReemplazo(request.productoId, request.sedeId, () =>
         this.campanaService.crear(request).subscribe({
           next: () => {
-            this.snackBar.open('Campana creada', 'Cerrar', { duration: 3000 });
+            this.snackBar.open('Campaña creada', 'Cerrar', { duration: 3000 });
             this.cargarDatos();
           },
           error: (err) => {
-            this.snackBar.open(err.error?.message ?? 'Error al crear la campana', 'Cerrar', { duration: 4000 });
+            this.snackBar.open(err.error?.message ?? 'Error al crear la campaña', 'Cerrar', { duration: 4000 });
           }
         })
       );
@@ -124,8 +124,8 @@ export class CampanaListComponent {
           .open(ConfirmDialogComponent, {
             width: '420px',
             data: {
-              titulo: 'Reemplazar campana activa',
-              mensaje: `"${actual.nombre}" es la campana activa de ${actual.productoNombre} en ${actual.sedeNombre}. Si continuas, quedara inactiva.`,
+              titulo: 'Reemplazar campaña activa',
+              mensaje: `"${actual.nombre}" es la campaña activa de ${actual.productoNombre} en ${actual.sedeNombre}. Si continúas, quedará inactiva.`,
               textoConfirmar: 'Continuar',
               color: 'warn'
             }
@@ -136,7 +136,7 @@ export class CampanaListComponent {
           });
       },
       error: () =>
-        this.snackBar.open('No se pudo verificar las campanas activas. Intenta de nuevo.', 'Cerrar', { duration: 4000 })
+        this.snackBar.open('No se pudieron verificar las campañas activas. Intenta de nuevo.', 'Cerrar', { duration: 4000 })
     });
   }
 
@@ -151,11 +151,11 @@ export class CampanaListComponent {
 
       this.campanaService.actualizar(campana.id, request).subscribe({
         next: () => {
-          this.snackBar.open('Campana actualizada', 'Cerrar', { duration: 3000 });
+          this.snackBar.open('Campaña actualizada', 'Cerrar', { duration: 3000 });
           this.cargarDatos();
         },
         error: (err) => {
-          this.snackBar.open(err.error?.message ?? 'Error al actualizar la campana', 'Cerrar', { duration: 4000 });
+          this.snackBar.open(err.error?.message ?? 'Error al actualizar la campaña', 'Cerrar', { duration: 4000 });
         }
       });
     });
@@ -177,8 +177,8 @@ export class CampanaListComponent {
     const ref = this.dialog.open(ConfirmDialogComponent, {
       width: '360px',
       data: {
-        titulo: 'Desactivar campana',
-        mensaje: `Desactivar la campana "${campana.nombre}"?`,
+        titulo: 'Desactivar campaña',
+        mensaje: `¿Desactivar la campaña "${campana.nombre}"?`,
         textoConfirmar: 'Desactivar',
         color: 'warn'
       }
@@ -189,11 +189,11 @@ export class CampanaListComponent {
 
       this.campanaService.desactivar(campana.id).subscribe({
         next: () => {
-          this.snackBar.open('Campana desactivada', 'Cerrar', { duration: 3000 });
+          this.snackBar.open('Campaña desactivada', 'Cerrar', { duration: 3000 });
           this.cargarDatos();
         },
         error: () => {
-          this.snackBar.open('Error al desactivar la campana', 'Cerrar', { duration: 4000 });
+          this.snackBar.open('Error al desactivar la campaña', 'Cerrar', { duration: 4000 });
         }
       });
     });
@@ -206,11 +206,11 @@ export class CampanaListComponent {
   private ejecutarReactivacion(campana: Campana): void {
     this.campanaService.reactivar(campana.id).subscribe({
       next: () => {
-        this.snackBar.open('Campana reactivada', 'Cerrar', { duration: 3000 });
+        this.snackBar.open('Campaña reactivada', 'Cerrar', { duration: 3000 });
         this.cargarDatos();
       },
       error: (err) => {
-        this.snackBar.open(err.error?.message ?? 'Error al reactivar la campana', 'Cerrar', { duration: 4000 });
+        this.snackBar.open(err.error?.message ?? 'Error al reactivar la campaña', 'Cerrar', { duration: 4000 });
       }
     });
   }

@@ -12,12 +12,12 @@ import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.com
   imports: [MatToolbarModule, MatButtonModule, MatIconModule, ThemeToggleComponent],
   template: `
     <mat-toolbar color="primary">
-      <span>Avance de Produccion - Beta Agroindustrial</span>
+      <span>Avance de Producción - Beta Agroindustrial</span>
       <span class="spacer"></span>
       <span class="usuario">{{ authService.usuario()?.nombreCompleto }} ({{ authService.usuario()?.rol }})</span>
       <app-theme-toggle />
-      <button mat-button class="cerrar-sesion" (click)="cerrarSesion()">Cerrar sesion</button>
-      <button mat-icon-button class="cerrar-sesion cerrar-sesion--icono" aria-label="Cerrar sesion" (click)="cerrarSesion()">
+      <button mat-button class="cerrar-sesion" (click)="cerrarSesion()">Cerrar sesión</button>
+      <button mat-icon-button class="cerrar-sesion cerrar-sesion--icono" aria-label="Cerrar sesión" (click)="cerrarSesion()">
         <mat-icon>logout</mat-icon>
       </button>
     </mat-toolbar>
@@ -30,7 +30,7 @@ import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.com
         @if (authService.tiene('PROCESOS_VER')) {
           <button mat-flat-button color="primary" (click)="irACampanas()">
             <mat-icon>agriculture</mat-icon>
-            {{ authService.tiene('CATALOGOS_ADMINISTRAR') ? 'Administrar Campanas' : 'Campanas y procesos' }}
+            {{ authService.tiene('CATALOGOS_ADMINISTRAR') ? 'Administrar Campañas' : 'Campañas y procesos' }}
           </button>
         }
 
@@ -38,6 +38,13 @@ import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.com
           <button mat-stroked-button (click)="irAVariedades()">
             <mat-icon>eco</mat-icon>
             Administrar Variedades
+          </button>
+        }
+
+        @if (authService.tiene('OBSERVACIONES_ADMINISTRAR')) {
+          <button mat-stroked-button (click)="irAObservaciones()">
+            <mat-icon>sticky_note_2</mat-icon>
+            Observaciones rápidas
           </button>
         }
 
@@ -67,7 +74,7 @@ import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.com
     .cerrar-sesion,
     app-theme-toggle { --mdc-text-button-label-text-color: var(--on-brand); --mat-icon-button-icon-color: var(--on-brand); color: var(--on-brand); }
 
-    /* Celular: el nombre del usuario baja al contenido y "Cerrar sesion" pasa a icono,
+    /* Celular: el nombre del usuario baja al contenido y "Cerrar sesión" pasa a icono,
        así la barra solo lleva título, tema y salir. */
     .usuario, .cerrar-sesion:not(.cerrar-sesion--icono) { display: none; }
     .sesion { margin: 0 0 var(--space-4); color: var(--ink-muted); overflow-wrap: anywhere; }
@@ -98,6 +105,10 @@ export class DashboardComponent {
 
   irAVariedades(): void {
     this.router.navigate(['/admin/variedades']);
+  }
+
+  irAObservaciones(): void {
+    this.router.navigate(['/admin/observaciones']);
   }
 
   irASedes(): void {

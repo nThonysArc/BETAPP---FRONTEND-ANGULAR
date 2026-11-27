@@ -1,3 +1,13 @@
+import { parseISO } from 'date-fns';
+
+/**
+ * Fecha del servidor ('YYYY-MM-DD') a Date LOCAL. No usar new Date(iso): lo interpreta como medianoche
+ * UTC y en Peru (UTC-5) cae en el dia anterior.
+ */
+export function fromIsoDateString(iso: string): Date {
+  return parseISO(iso);
+}
+
 /**
  * Convierte un Date del datepicker a 'YYYY-MM-DD' usando los componentes
  * LOCALES de la fecha (getFullYear/getMonth/getDate), NO toISOString().

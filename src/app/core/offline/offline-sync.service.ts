@@ -95,7 +95,7 @@ export class OfflineSyncService {
       // 401: el interceptor de autenticacion ya llevo al login; la cola se conserva y sigue al volver.
       // 5xx / 408 / 429: fallo temporal del servidor, se reintenta solo.
       if (err.status === 401 || err.status >= 500 || err.status === 408 || err.status === 429) return false;
-      const mensaje = err.error?.message ?? `El servidor rechazo el envio (${err.status})`;
+      const mensaje = err.error?.message ?? `El servidor rechazo el envío (${err.status})`;
       await this.store.marcarError(item, mensaje);
       return false;
     }

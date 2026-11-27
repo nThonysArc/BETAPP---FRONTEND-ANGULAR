@@ -117,7 +117,7 @@ export class MaquinaKatoListComponent {
       width: '360px',
       data: {
         titulo: 'Desactivar kato',
-        mensaje: `Desactivar el kato "${kato.nombre}"?`,
+        mensaje: `¿Desactivar el kato "${kato.nombre}"?`,
         textoConfirmar: 'Desactivar',
         color: 'warn'
       }

@@ -130,7 +130,7 @@ export const offlineInterceptor: HttpInterceptorFn = (req, next) => {
       switchMap((cuerpo) => respuesta(req, cuerpo, req.method === 'POST' ? 201 : req.method === 'DELETE' ? 204 : 200)),
       catchError((e) => throwError(() => new HttpErrorResponse({
         status: 409,
-        error: { message: e instanceof Error ? e.message : 'No se pudo guardar sin conexion' }
+        error: { message: e instanceof Error ? e.message : 'No se pudo guardar sin conexión' }
       })))
     );
 

@@ -67,6 +67,14 @@ export const routes: Routes = [
       import('./features/admin/sede-list/sede-list.component').then((m) => m.SedeListComponent)
   },
   {
+    path: 'admin/observaciones',
+    canActivate: [authGuard, permisoGuard('OBSERVACIONES_ADMINISTRAR')],
+    loadComponent: () =>
+      import('./features/admin/observacion-rapida-list/observacion-rapida-list.component').then(
+        (m) => m.ObservacionRapidaListComponent
+      )
+  },
+  {
     path: 'admin/variedades',
     canActivate: [authGuard, permisoGuard('CATALOGOS_ADMINISTRAR')],
     loadComponent: () =>

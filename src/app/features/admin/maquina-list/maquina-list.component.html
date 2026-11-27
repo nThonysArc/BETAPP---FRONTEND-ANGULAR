@@ -2,14 +2,14 @@
   <button mat-icon-button (click)="volver()">
     <mat-icon>arrow_back</mat-icon>
   </button>
-  <span>Maquinas - {{ nombreCampana() }}</span>
+  <span>Máquinas - {{ nombreCampana() }}</span>
 </mat-toolbar>
 
 <div class="contenido">
   <div class="acciones-header">
     <button mat-flat-button color="primary" (click)="abrirNuevaMaquina()">
       <mat-icon>add</mat-icon>
-      Nueva maquina
+      Nueva máquina
     </button>
 
     <mat-slide-toggle
@@ -21,7 +21,7 @@
   </div>
 
   @if (cargando()) {
-    <app-loading-spinner mensaje="Cargando maquinas..." />
+    <app-loading-spinner mensaje="Cargando máquinas..." />
   } @else {
     <table mat-table [dataSource]="maquinas()" class="tabla tabla-apilada">
       <ng-container matColumnDef="nombre">
@@ -74,7 +74,7 @@
     </table>
 
     @if (maquinas().length === 0) {
-      <p class="vacio">No hay maquinas para mostrar.</p>
+      <p class="vacio">No hay máquinas para mostrar.</p>
     }
   }
 </div>

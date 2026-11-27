@@ -20,7 +20,7 @@
       <div class="aviso-revision">
         <mat-icon>warning</mat-icon>
         <span>
-          Un corte anterior de este proceso fue editado y pudo afectar el calculo base de este
+          Un corte anterior de este proceso fue editado y pudo afectar el cálculo base de este
           corte. Revisa si los valores siguen siendo correctos.
         </span>
       </div>
@@ -31,13 +31,13 @@
         <mat-icon>info</mat-icon>
         @if (esVid()) {
           <span>
-            Aun no se ha registrado el ingreso de materia prima hoy: la proyeccion y el stock
+            Aún no se ha registrado el ingreso de materia prima hoy: la proyección y el stock
             del reporte saldran en 0 hasta que se registre.
           </span>
         } @else {
           <span>
-            Aun no se ha registrado el ingreso de materia prima hoy, asi que el peso total
-            no se calcula automaticamente - debes ingresarlo manualmente.
+            Aún no se ha registrado el ingreso de materia prima hoy, así que el peso total
+            no se calcula automáticamente - debes ingresarlo manualmente.
           </span>
         }
       </div>
@@ -64,19 +64,19 @@
       <mat-card class="seccion">
         <mat-card-header>
           <mat-card-title>
-            {{ esVid() ? 'Detalle por modulo / variedad' : 'Detalle por maquina / kato / variedad' }}
+            {{ esVid() ? 'Detalle por módulo / variedad' : 'Detalle por máquina / kato / variedad' }}
           </mat-card-title>
           <mat-card-subtitle>
             {{ esVid()
-              ? 'Cada fila = un modulo, la variedad que selecciono, las jabas y las personas. El rendimiento por persona se calcula solo.'
-              : 'Cada fila = una maquina, un kato de esa maquina, y la variedad que proceso.' }}
+              ? 'Cada fila = un módulo, la variedad que seleccionó, las jabas y las personas. El rendimiento por persona se calcula solo.'
+              : 'Cada fila = una máquina, un kato de esa máquina, y la variedad que procesó.' }}
           </mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
           <!-- Una TARJETA por maquina (modulo en Vid): se desliza de lado entre maquinas y dentro de
                cada tarjeta van sus filas (kato/variedad). En PC las tarjetas se ven todas juntas. -->
           @if (grupos().length > 1) {
-            <nav class="nav-maquinas" aria-label="Ir a una maquina">
+            <nav class="nav-maquinas" aria-label="Ir a una máquina">
               @for (g of grupos(); track $index; let gi = $index) {
                 <button type="button" class="chip-maquina" [class.activa]="gi === tarjetaActiva()" (click)="irATarjeta(gi)">
                   {{ nombreMaquina(g.maquinaId) }}
@@ -91,12 +91,12 @@
                 <header class="cabecera-tarjeta">
                   @if (g.maquinaId !== null) {
                     <h3>{{ nombreMaquina(g.maquinaId) }}</h3>
-                    <span class="total-tarjeta" title="Total de esta maquina">
+                    <span class="total-tarjeta" title="Total de esta máquina">
                       {{ totalGrupo(g).jabas | number: '1.0-0' }} jabas · {{ totalGrupo(g).peso | number: '1.0-1' }} kg
                     </span>
                   } @else {
                     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="elegir-maquina">
-                      <mat-label>{{ esVid() ? 'Modulo' : 'Maquina' }}</mat-label>
+                      <mat-label>{{ esVid() ? 'Módulo' : 'Máquina' }}</mat-label>
                       <mat-select (selectionChange)="asignarMaquinaAGrupo(g, $event.value)">
                         @for (m of maquinasDisponibles(); track m.id) {
                           <mat-option [value]="m.id">{{ m.nombre }}</mat-option>
@@ -146,7 +146,7 @@
                         <mat-label>Jabas</mat-label>
                         <input matInput appCalculadoraSumas="Jabas" formControlName="jabas" />
                         @if (grupo(i).get('jabas')?.hasError('expresion')) {
-                          <mat-error>Operacion no valida (usa + - *)</mat-error>
+                          <mat-error>Operación no válida (usa + - *)</mat-error>
                         }
                         @if (grupo(i).get('jabas')?.hasError('min') && grupo(i).get('jabas')?.touched) {
                           <mat-error>No puede ser negativo</mat-error>
@@ -207,7 +207,7 @@
 
             <button type="button" class="tarjeta-nueva" (click)="agregarMaquina()">
               <mat-icon>add</mat-icon>
-              <span>{{ esVid() ? 'Agregar modulo' : 'Agregar maquina' }}</span>
+              <span>{{ esVid() ? 'Agregar módulo' : 'Agregar máquina' }}</span>
             </button>
           </div>
 
@@ -226,19 +226,19 @@
 
       <mat-card class="seccion">
         <mat-card-header>
-          <mat-card-title>Supervisor y observaciones por maquina</mat-card-title>
+          <mat-card-title>Supervisor y observaciones por máquina</mat-card-title>
           <mat-card-subtitle>
-            Un supervisor por maquina en esta hora (se copia del corte anterior; cambialo si hubo rotacion). La observacion de cada maquina sale en el reporte.
+            Un supervisor por máquina en esta hora (se copia del corte anterior; cámbialo si hubo rotación). La observación de cada máquina sale en el reporte.
           </mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
           @if (supervisoresDisponibles().length === 0) {
             <p class="aviso-supervisor">
-              Aun no hay supervisores registrados. Crealos en Panel principal &gt; Administrar Supervisores.
+              Aún no hay supervisores registrados. Créalos en Panel principal &gt; Administrar Supervisores.
             </p>
           }
           @if (maquinasEnUso().length === 0) {
-            <p class="aviso-supervisor">Elige una maquina en el detalle para asignarle supervisor.</p>
+            <p class="aviso-supervisor">Elige una máquina en el detalle para asignarle supervisor.</p>
           }
           @if (maquinasEnUso().length > 0) {
             <div class="barra-almuerzo">
@@ -248,12 +248,12 @@
               </button>
               @if (todoElPersonalAlmuerza()) {
                 <span class="aviso-supervisor">
-                  Todas las maquinas estan en almuerzo: el reporte mostrara la barra "ALMUERZO DEL PERSONAL" y esta
-                  hora no cuenta como hora de produccion.
+                  Todas las máquinas están en almuerzo: el reporte mostrará la barra "ALMUERZO DEL PERSONAL" y esta
+                  hora no cuenta como hora de producción.
                 </span>
               } @else {
                 <span class="aviso-supervisor">
-                  Una maquina en almuerzo registra 0 jabas y 0 kg en esta hora.
+                  Una máquina en almuerzo registra 0 jabas y 0 kg en esta hora.
                 </span>
               }
             </div>
@@ -267,27 +267,27 @@
               >
                 Almuerzo
               </mat-checkbox>
-              <mat-form-field appearance="outline" class="campo-supervisor">
-                <mat-label>Supervisor</mat-label>
-                <mat-select
-                  [value]="supervisorDe(m.id)"
-                  (selectionChange)="onSupervisorChange(m.id, $event.value)"
-                >
-                  <mat-option [value]="null">Sin supervisor</mat-option>
-                  @for (u of supervisoresDisponibles(); track u.id) {
-                    <mat-option [value]="u.id">{{ u.nombreCompleto }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <mat-form-field appearance="outline" class="campo-observacion-maquina">
-                <mat-label>Observacion (opcional)</mat-label>
-                <textarea
-                  matInput
-                  rows="2"
-                  [value]="observacionDe(m.id)"
-                  (input)="onObservacionChange(m.id, $any($event.target).value)"
-                ></textarea>
-              </mat-form-field>
+              <app-selector-supervisor
+                class="campo-supervisor"
+                [opciones]="supervisoresDisponibles()"
+                [seleccionado]="supervisorDe(m.id)"
+                (seleccion)="onSupervisorChange(m.id, $event)"
+              />
+              <div class="campo-observacion-maquina">
+                <mat-form-field appearance="outline">
+                  <mat-label>Observación (opcional)</mat-label>
+                  <textarea
+                    matInput
+                    rows="2"
+                    [value]="observacionDe(m.id)"
+                    (input)="onObservacionChange(m.id, $any($event.target).value)"
+                  ></textarea>
+                </mat-form-field>
+                <app-observaciones-rapidas
+                  [opciones]="observacionesRapidas()"
+                  (elegida)="agregarObservacionRapida(m.id, $event)"
+                />
+              </div>
             </div>
           }
         </mat-card-content>
@@ -296,7 +296,7 @@
       <mat-card class="seccion">
         <mat-card-content>
           <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Observacion general de la hora (opcional)</mat-label>
+            <mat-label>Observación general de la hora (opcional)</mat-label>
             <textarea matInput formControlName="observacion" rows="2"></textarea>
           </mat-form-field>
 
@@ -304,7 +304,7 @@
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>
                 Motivo del cambio
-                @if (procesoEstado() === 'CERRADO') { (obligatorio: el proceso ya esta cerrado) }
+                @if (procesoEstado() === 'CERRADO') { (obligatorio: el proceso ya está cerrado) }
               </mat-label>
               <textarea matInput formControlName="motivoAjuste" rows="2"></textarea>
             </mat-form-field>

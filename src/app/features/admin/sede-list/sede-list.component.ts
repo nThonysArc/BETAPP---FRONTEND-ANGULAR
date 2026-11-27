@@ -131,7 +131,7 @@ export class SedeListComponent {
         width: '400px',
         data: {
           titulo: 'Desactivar sede',
-          mensaje: `Desactivar "${sede.nombre}"? No se podran crear campanas nuevas en ella; el historial se conserva.`,
+          mensaje: `¿Desactivar "${sede.nombre}"? No se podrán crear campañas nuevas en ella; el historial se conserva.`,
           textoConfirmar: 'Desactivar',
           color: 'warn'
         }

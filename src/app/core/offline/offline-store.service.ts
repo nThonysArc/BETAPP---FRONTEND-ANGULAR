@@ -209,7 +209,7 @@ export class OfflineStore {
     const existente =
       (await this.cacheGet<Corte>(claveCorte(procesoId, corteId))) ?? cortes.find((c) => c.id === corteId);
     if (!existente) {
-      throw new Error('Este corte no esta disponible sin conexion. Conectate para editarlo.');
+      throw new Error('Este corte no está disponible sin conexión. Conéctate para editarlo.');
     }
     const pendientes = await offlineDb.todos<EscrituraPendiente>('outbox');
     const corte = aplicarEdicionLocal(existente, request, nombres, true);
@@ -234,7 +234,7 @@ export class OfflineStore {
           url,
           procesoId,
           tipo: 'CORTE_EDITAR' as const,
-          etiqueta: `Edicion del corte ${existente.numeroCorte}`,
+          etiqueta: `Edición del corte ${existente.numeroCorte}`,
           creadoEn: new Date().toISOString()
         }),
         cuerpo: request,
@@ -260,12 +260,12 @@ export class OfflineStore {
     if (corteId < 0) {
       const creacion = pendientes.find((p) => p.tipo === 'CORTE_CREAR' && p.idTemporal === corteId);
       if (!creacion && !existente) {
-        throw new Error('Este corte no esta disponible sin conexion. Conectate para eliminarlo.');
+        throw new Error('Este corte no está disponible sin conexión. Conéctate para eliminarlo.');
       }
       if (creacion?.seq !== undefined) await offlineDb.eliminar('outbox', creacion.seq);
     } else {
       if (!existente) {
-        throw new Error('Este corte no esta disponible sin conexion. Conectate para eliminarlo.');
+        throw new Error('Este corte no está disponible sin conexión. Conéctate para eliminarlo.');
       }
       const base = url.split('?')[0];
       for (const previa of pendientes) {
@@ -333,7 +333,7 @@ export class OfflineStore {
   async encolarProyeccion(procesoId: number, url: string, jabas: number | null): Promise<ProcesoDiario> {
     const actualizado = await this.parchearProceso(procesoId, (p) => ({ ...p, proyeccionJabas: jabas }));
     if (!actualizado) {
-      throw new Error('Este proceso no esta disponible sin conexion. Conectate para guardar la proyeccion.');
+      throw new Error('Este proceso no está disponible sin conexión. Conéctate para guardar la proyección.');
     }
     const pendientes = await offlineDb.todos<EscrituraPendiente>('outbox');
     const previa = pendientes.find((p) => p.tipo === 'PROYECCION' && p.procesoId === procesoId);
@@ -343,7 +343,7 @@ export class OfflineStore {
         url,
         procesoId,
         tipo: 'PROYECCION' as const,
-        etiqueta: 'Proyeccion del dia',
+        etiqueta: 'Proyección del día',
         creadoEn: new Date().toISOString()
       }),
       cuerpo: { jabas },
@@ -365,7 +365,7 @@ export class OfflineStore {
       stockAnteriorFecha: jabas === null ? null : (fecha ?? diaAnterior(p.fecha))
     }));
     if (!actualizado) {
-      throw new Error('Este proceso no esta disponible sin conexion. Conectate para guardar el stock anterior.');
+      throw new Error('Este proceso no está disponible sin conexión. Conéctate para guardar el stock anterior.');
     }
     const pendientes = await offlineDb.todos<EscrituraPendiente>('outbox');
     const previa = pendientes.find((p) => p.tipo === 'STOCK_ANTERIOR' && p.procesoId === procesoId);
@@ -390,7 +390,7 @@ export class OfflineStore {
       estado: cerrar ? ('CERRADO' as const) : ('ABIERTO' as const)
     }));
     if (!actualizado) {
-      throw new Error('Este proceso no esta disponible sin conexion. Conectate para cambiar su estado.');
+      throw new Error('Este proceso no está disponible sin conexión. Conéctate para cambiar su estado.');
     }
 
     const pendientes = await offlineDb.todos<EscrituraPendiente>('outbox');

@@ -137,7 +137,7 @@ export class ProcesoDetalleComponent {
         this.buscandoProceso.set(false);
         this.cargando.set(false);
         if (err.status !== 404) {
-          this.snackBar.open('Error al buscar el proceso del dia', 'Cerrar', { duration: 4000 });
+          this.snackBar.open('Error al buscar el proceso del día', 'Cerrar', { duration: 4000 });
         }
         // 404 es esperado: significa que aun no se ha abierto el proceso de hoy.
       }
@@ -206,7 +206,7 @@ export class ProcesoDetalleComponent {
       width: '440px',
       data: {
         titulo: 'Eliminar corte',
-        mensaje: `Se eliminara ${nombre} (${corte.horaInicio} a ${corte.horaFin}) con todo su detalle. Esto cambia el avance acumulado y no se puede deshacer.`,
+        mensaje: `Se eliminará ${nombre} (${corte.horaInicio} a ${corte.horaFin}) con todo su detalle. Esto cambia el avance acumulado y no se puede deshacer.`,
         textoConfirmar: 'Eliminar',
         color: 'warn'
       }
@@ -291,8 +291,8 @@ export class ProcesoDetalleComponent {
     const ref = this.dialog.open(ConfirmDialogComponent, {
       width: '420px',
       data: {
-        titulo: 'Cerrar proceso del dia',
-        mensaje: 'Despues de cerrarlo, editar cualquier corte de este proceso exigira indicar un motivo. Deseas continuar?',
+        titulo: 'Cerrar proceso del día',
+        mensaje: 'Después de cerrarlo, editar cualquier corte de este proceso exigirá indicar un motivo. ¿Deseas continuar?',
         textoConfirmar: 'Cerrar proceso',
         color: 'warn'
       }
@@ -320,8 +320,8 @@ export class ProcesoDetalleComponent {
     const ref = this.dialog.open(ConfirmDialogComponent, {
       width: '420px',
       data: {
-        titulo: 'Reabrir proceso del dia',
-        mensaje: 'Esto permite volver a agregar cortes nuevos a este dia. Deseas continuar?',
+        titulo: 'Reabrir proceso del día',
+        mensaje: 'Esto permite volver a agregar cortes nuevos a este día. ¿Deseas continuar?',
         textoConfirmar: 'Reabrir'
       }
     });

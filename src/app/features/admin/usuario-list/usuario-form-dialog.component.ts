@@ -67,15 +67,15 @@ interface ModuloPermisos {
           <mat-label>Email (usuario de acceso)</mat-label>
           <input matInput type="email" formControlName="email" autocomplete="off" />
           @if (form.get('email')?.hasError('email')) {
-            <mat-error>Email invalido</mat-error>
+            <mat-error>Email inválido</mat-error>
           }
         </mat-form-field>
 
         <mat-form-field appearance="outline">
-          <mat-label>{{ esEdicion ? 'Nueva contrasena (opcional)' : 'Contrasena (min. 8 caracteres)' }}</mat-label>
+          <mat-label>{{ esEdicion ? 'Nueva contraseña (opcional)' : 'Contraseña (min. 8 caracteres)' }}</mat-label>
           <input matInput type="password" formControlName="password" autocomplete="new-password" />
           @if (form.get('password')?.hasError('minlength')) {
-            <mat-error>Minimo 8 caracteres</mat-error>
+            <mat-error>Mínimo 8 caracteres</mat-error>
           }
         </mat-form-field>
 

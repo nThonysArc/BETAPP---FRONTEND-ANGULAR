@@ -243,6 +243,8 @@
 .campo-observacion-maquina {
   flex: 2 1 260px;
   min-width: 0;
+
+  mat-form-field { width: 100%; }
 }
 
 .barra-almuerzo {

@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { CALENDARIO_EN_ESPANOL } from '../../../core/config/calendario-es';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -11,7 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { Campana, CampanaRequest } from '../../../core/models/campana.model';
 import { Producto } from '../../../core/models/producto.model';
 import { Sede } from '../../../core/models/sede.model';
-import { toIsoDateString } from '../../../core/utils/date.util';
+import { fromIsoDateString, toIsoDateString } from '../../../core/utils/date.util';
 
 export interface CampanaFormDialogData {
   campana: Campana | null; // null = creando nueva, con valor = editando
@@ -23,6 +24,7 @@ export interface CampanaFormDialogData {
 @Component({
   selector: 'app-campana-form-dialog',
   standalone: true,
+  providers: [CALENDARIO_EN_ESPANOL],
   imports: [
     CommonModule,
     ReactiveFormsModule,
@@ -44,6 +46,8 @@ export interface CampanaFormDialogData {
   `]
 })
 export class CampanaFormDialogComponent {
+  /** Evita que un anio mal escrito (por ejemplo "26") se guarde como el anio 26. */
+  readonly fechaMinima = new Date(2000, 0, 1);
   private readonly fb = inject(FormBuilder);
   private readonly dialogRef = inject(MatDialogRef<CampanaFormDialogComponent>);
   readonly data = inject<CampanaFormDialogData>(MAT_DIALOG_DATA);
@@ -62,10 +66,10 @@ export class CampanaFormDialogComponent {
     nombre: [this.data.campana?.nombre ?? '', Validators.required],
     anio: [this.data.campana?.anio ?? new Date().getFullYear(), Validators.required],
     fechaInicio: [
-      this.data.campana ? new Date(this.data.campana.fechaInicio) : null,
+      this.data.campana ? fromIsoDateString(this.data.campana.fechaInicio) : null,
       Validators.required
     ],
-    fechaFin: [this.data.campana?.fechaFin ? new Date(this.data.campana.fechaFin) : null]
+    fechaFin: [this.data.campana?.fechaFin ? fromIsoDateString(this.data.campana.fechaFin) : null]
   });
 
   private opcionesDeSede(): { id: number; nombre: string }[] {

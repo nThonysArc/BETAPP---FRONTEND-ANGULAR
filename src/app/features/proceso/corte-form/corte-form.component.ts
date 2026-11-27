@@ -10,6 +10,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { ObservacionRapida } from '../../../core/models/observacion-rapida.model';
+import { ObservacionRapidaService } from '../../../core/services/observacion-rapida.service';
+import { agregarFrase } from '../../../core/utils/texto.util';
+import { ObservacionesRapidasComponent } from './observaciones-rapidas.component';
+import { SelectorSupervisorComponent } from './selector-supervisor.component';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
@@ -58,7 +63,9 @@ export interface GrupoMaquina {
     MatChipsModule,
     MatCheckboxModule,
     MatProgressSpinnerModule,
-    LoadingSpinnerComponent
+    LoadingSpinnerComponent,
+    SelectorSupervisorComponent,
+    ObservacionesRapidasComponent
   ],
   templateUrl: './corte-form.component.html',
   styleUrl: './corte-form.component.scss'
@@ -74,6 +81,7 @@ export class CorteFormComponent {
   private readonly variedadService = inject(VariedadService);
   private readonly productoService = inject(ProductoService);
   private readonly ingresoService = inject(IngresoMateriaPrimaService);
+  private readonly observacionRapidaService = inject(ObservacionRapidaService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -94,6 +102,8 @@ export class CorteFormComponent {
   @ViewChild('carrusel') private carrusel?: ElementRef<HTMLElement>;
   readonly supervisoresDisponibles = signal<UsuarioResumen[]>([]);
   readonly variedadesDisponibles = signal<Variedad[]>([]);
+  /** Frases de uso frecuente del cultivo de la campana. */
+  readonly observacionesRapidas = signal<ObservacionRapida[]>([]);
   readonly hayIngresoRegistrado = signal(false);
   readonly procesoEstado = signal<'ABIERTO' | 'CERRADO' | null>(null);
   readonly requiereRevision = signal(false);
@@ -156,7 +166,7 @@ export class CorteFormComponent {
       if (id === null || id === undefined || vistas.has(id)) continue;
       vistas.add(id);
       const maquina = this.maquinasDisponibles().find((m) => m.id === id);
-      resultado.push({ id, nombre: maquina?.nombre ?? `Maquina ${id}` });
+      resultado.push({ id, nombre: maquina?.nombre ?? `Máquina ${id}` });
     }
     return resultado;
   }
@@ -199,6 +209,10 @@ export class CorteFormComponent {
 
   onObservacionChange(maquinaId: number, texto: string): void {
     this.observacionPorMaquina.set(maquinaId, texto);
+  }
+
+  agregarObservacionRapida(maquinaId: number, frase: string): void {
+    this.onObservacionChange(maquinaId, agregarFrase(this.observacionDe(maquinaId), frase));
   }
 
   onSupervisorChange(maquinaId: number, supervisorId: number | null): void {
@@ -262,6 +276,12 @@ export class CorteFormComponent {
 
         this.campanaService.obtener(proceso.campanaId).subscribe({
           next: (campana) => {
+            // Aparte del resto: si fallan, el corte se puede registrar igual.
+            this.observacionRapidaService.listar(campana.productoId).subscribe({
+              next: (lista) => this.observacionesRapidas.set(lista),
+              error: () => this.observacionesRapidas.set([])
+            });
+
             const datosBase$ = forkJoin({
               ingresos: this.ingresoService.listar(this.procesoDiarioId),
               productos: this.productoService.listar().pipe(catchError(() => of([] as Producto[]))),
@@ -406,7 +426,7 @@ export class CorteFormComponent {
   }
 
   nombreMaquina(id: number | null): string {
-    return id === null ? 'Elegir maquina' : this.maquinasDisponibles().find((m) => m.id === id)?.nombre ?? `#${id}`;
+    return id === null ? 'Elegir máquina' : this.maquinasDisponibles().find((m) => m.id === id)?.nombre ?? `#${id}`;
   }
 
   /** Nueva fila (otro kato/variedad) dentro de la tarjeta de una maquina; queda pegada a sus filas. */
@@ -584,7 +604,7 @@ export class CorteFormComponent {
       const maquinaId = grupo.get('maquinaId')?.value as number | null;
       if (maquinaId === null || maquinaId === undefined || this.almuerzoDe(maquinaId)) return;
 
-      const nombre = this.maquinasDisponibles().find((m) => m.id === maquinaId)?.nombre ?? `Modulo ${maquinaId}`;
+      const nombre = this.maquinasDisponibles().find((m) => m.id === maquinaId)?.nombre ?? `Módulo ${maquinaId}`;
       const jabas = Number(grupo.get('jabas')?.value) || 0;
       const personas = Number(grupo.get('empacadores')?.value) || 0;
 
@@ -592,7 +612,7 @@ export class CorteFormComponent {
         avisos.push(`${nombre}: hay jabas pero 0 personas.`);
       }
       if (personas > 0 && jabas === 0 && !this.observacionDe(maquinaId).trim()) {
-        avisos.push(`${nombre}: hay personas pero 0 jabas. Si fue un paro, anotalo en la observacion.`);
+        avisos.push(`${nombre}: hay personas pero 0 jabas. Si fue un paro, anótalo en la observación.`);
       }
     });
     return avisos;
@@ -647,7 +667,7 @@ export class CorteFormComponent {
     }
 
     if (this.esEdicion && this.procesoEstado() === 'CERRADO' && !this.form.getRawValue().motivoAjuste) {
-      this.snackBar.open('Este proceso ya esta cerrado: indica un motivo para editar este corte', 'Cerrar', { duration: 4000 });
+      this.snackBar.open('Este proceso ya está cerrado: indica un motivo para editar este corte', 'Cerrar', { duration: 4000 });
       return;
     }
 
