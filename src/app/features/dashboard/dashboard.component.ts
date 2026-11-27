@@ -49,6 +49,11 @@ import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.com
         }
 
         @if (authService.esSuperAdmin()) {
+          <button mat-stroked-button (click)="irASedes()">
+            <mat-icon>factory</mat-icon>
+            Sedes / plantas
+          </button>
+
           <button mat-stroked-button (click)="irAUsuarios()">
             <mat-icon>admin_panel_settings</mat-icon>
             Usuarios y permisos
@@ -93,6 +98,10 @@ export class DashboardComponent {
 
   irAVariedades(): void {
     this.router.navigate(['/admin/variedades']);
+  }
+
+  irASedes(): void {
+    this.router.navigate(['/admin/sedes']);
   }
 
   irAUsuarios(): void {

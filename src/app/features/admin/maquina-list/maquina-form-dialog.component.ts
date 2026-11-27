@@ -1,3 +1,4 @@
+import { supervisoresDeSede } from '../../../core/utils/sede.util';
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,6 +17,7 @@ import { UsuarioService } from '../../../core/services/usuario.service';
 export interface MaquinaFormDialogData {
   maquina: Maquina | null;
   campanaId: number;
+  sedeId?: number;
 }
 
 @Component({
@@ -53,7 +55,7 @@ export class MaquinaFormDialogComponent {
       .listarSupervisores()
       .pipe(catchError(() => of([] as UsuarioResumen[])))
       .subscribe((activos) => {
-        const opciones = [...activos];
+        const opciones = [...supervisoresDeSede(activos, this.data.sedeId)];
         const actual = this.data.maquina;
         // Si el supervisor actual ya no esta activo se mantiene visible para no borrarlo sin querer.
         if (actual?.supervisorId && !opciones.some((u) => u.id === actual.supervisorId)) {

@@ -11,6 +11,8 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
 import { UsuarioAdminService } from '../../../core/services/usuario-admin.service';
 import { CatalogoPermisos, UsuarioAdmin, UsuarioAdminRequest } from '../../../core/models/usuario-admin.model';
+import { SedeService } from '../../../core/services/sede.service';
+import { Sede } from '../../../core/models/sede.model';
 import { UsuarioFormDialogComponent } from './usuario-form-dialog.component';
 import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading-spinner.component';
 
@@ -36,7 +38,7 @@ import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading
 
     <div class="contenido">
       <div class="acciones-header">
-        <button mat-flat-button color="primary" (click)="abrirFormulario(null)" [disabled]="!catalogo()">
+        <button mat-flat-button color="primary" (click)="abrirFormulario(null)" [disabled]="!catalogo() || !sedes()">
           <mat-icon>person_add</mat-icon>
           Nuevo usuario
         </button>
@@ -57,6 +59,10 @@ import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading
           <ng-container matColumnDef="rol">
             <th mat-header-cell *matHeaderCellDef>Rol</th>
             <td mat-cell *matCellDef="let u" data-label="Rol">{{ u.rol }}</td>
+          </ng-container>
+          <ng-container matColumnDef="sede">
+            <th mat-header-cell *matHeaderCellDef>Sede</th>
+            <td mat-cell *matCellDef="let u" data-label="Sede">{{ u.todasLasSedes ? 'Todas' : (u.sedeNombre ?? 'Sin sede') }}</td>
           </ng-container>
           <ng-container matColumnDef="permisos">
             <th mat-header-cell *matHeaderCellDef>Permisos</th>
@@ -88,11 +94,13 @@ import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading
 })
 export class UsuarioListComponent {
   private readonly servicio = inject(UsuarioAdminService);
+  private readonly sedeService = inject(SedeService);
   private readonly dialog = inject(MatDialog);
+  readonly sedes = signal<Sede[] | null>(null);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
 
-  readonly columnas = ['nombre', 'email', 'rol', 'permisos', 'activo', 'acciones'];
+  readonly columnas = ['nombre', 'email', 'rol', 'sede', 'permisos', 'activo', 'acciones'];
   readonly usuarios = signal<UsuarioAdmin[]>([]);
   readonly catalogo = signal<CatalogoPermisos | null>(null);
   readonly cargando = signal(true);
@@ -101,6 +109,10 @@ export class UsuarioListComponent {
     this.servicio.catalogo().subscribe({
       next: (c) => this.catalogo.set(c),
       error: () => this.snackBar.open('Error al cargar el catalogo de permisos', 'Cerrar', { duration: 4000 })
+    });
+    this.sedeService.listar().subscribe({
+      next: (s) => this.sedes.set(s),
+      error: () => this.snackBar.open('Error al cargar las sedes', 'Cerrar', { duration: 4000 })
     });
     this.cargar();
   }
@@ -121,12 +133,13 @@ export class UsuarioListComponent {
 
   abrirFormulario(usuario: UsuarioAdmin | null): void {
     const catalogo = this.catalogo();
-    if (!catalogo) return;
+    const sedes = this.sedes();
+    if (!catalogo || !sedes) return;
 
     const ref = this.dialog.open(UsuarioFormDialogComponent, {
       width: '560px',
       maxHeight: '90vh',
-      data: { usuario, catalogo }
+      data: { usuario, catalogo, sedes }
     });
 
     ref.afterClosed().subscribe((request: UsuarioAdminRequest | null) => {

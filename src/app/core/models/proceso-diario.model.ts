@@ -2,6 +2,9 @@ export interface ProcesoDiario {
   id: number;
   campanaId: number;
   campanaNombre: string;
+  /** Opcionales: una copia sin conexion anterior a las sedes no los trae. */
+  sedeId?: number;
+  sedeNombre?: string;
   fecha: string;  // ISO date
   estado: 'ABIERTO' | 'CERRADO';
   totalCortes: number;

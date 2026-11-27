@@ -6,6 +6,7 @@
 
 import { Corte } from '../models/corte.model';
 import { IngresoMateriaPrima } from '../models/ingreso-materia-prima.model';
+import { sufijoSede } from '../utils/sede.util';
 
 export interface LoteReporte {
   fecha: string | null; // 'YYYY-MM-DD'
@@ -60,15 +61,17 @@ export interface ContextoReporte {
   fechaProceso: string;
   productoNombre: string;
   anio: number | null;
+  /** Planta del proceso; va al final del titulo. */
+  sedeNombre?: string | null;
   /** Supervisor sugerido de cada maquina (id -> nombre), para las maquinas sin fila propia en el corte. */
   supervisorPorMaquina?: Map<number, string | null>;
 }
 
 /** "Arandano" -> "AVANCE DE PRODUCCIÓN CAMPAÑA ARANDANOS 2026" (misma regla que el servidor). */
-export function tituloReporte(productoNombre: string, anio: number | null): string {
+export function tituloReporte(productoNombre: string, anio: number | null, sede?: string | null): string {
   let plural = productoNombre.toUpperCase();
   if (!plural.endsWith('S')) plural += 'S';
-  return `AVANCE DE PRODUCCIÓN CAMPAÑA ${plural}${anio != null ? ' ' + anio : ''}`;
+  return `AVANCE DE PRODUCCIÓN CAMPAÑA ${plural}${anio != null ? ' ' + anio : ''}${sufijoSede(sede)}`;
 }
 
 /**
@@ -163,7 +166,7 @@ export function construirDatosReporte(
 ): ReporteDatos {
   const ordenados = [...cortes].sort((a, b) => a.numeroCorte - b.numeroCorte);
   return {
-    titulo: tituloReporte(ctx.productoNombre, ctx.anio),
+    titulo: tituloReporte(ctx.productoNombre, ctx.anio, ctx.sedeNombre),
     fechaProceso: ctx.fechaProceso,
     ingresos: ingresos.map((i) => ({ fecha: ctx.fechaProceso, jabas: i.jabas, kilos: i.kilos, variedad: i.variedadNombre })),
     cortes: ordenados.map((c) => mapearCorte(c, ctx))

@@ -44,10 +44,11 @@ export function fechaConPuntos(iso: string): string {
   return `${d}.${m}.${a}`;
 }
 
-/** Asunto base: "AVANCE PROCESO ARANDANO 2026 -04.11.2026" (sin la palabra "fresco" ni tildes). */
-export function asuntoBase(producto: string, anio: number | null, fechaIso: string): string {
+/** Asunto base: "AVANCE PROCESO ARANDANO 2026 - ICA - 04.11.2026" (sin la palabra "fresco" ni tildes). */
+export function asuntoBase(producto: string, anio: number | null, fechaIso: string, sede?: string | null): string {
   const nombre = sinTildes(producto).toUpperCase().replace(/\s+FRESCO\s*$/, '').trim();
-  return `AVANCE PROCESO ${nombre}${anio ? ' ' + anio : ''} -${fechaConPuntos(fechaIso)}`;
+  const planta = sede?.trim() ? ` - ${sinTildes(sede.trim()).toUpperCase()} - ` : ' -';
+  return `AVANCE PROCESO ${nombre}${anio ? ' ' + anio : ''}${planta}${fechaConPuntos(fechaIso)}`;
 }
 
 /** Id unico del correo: <avance-<proceso>-<marca de tiempo>@betaapp.local>. */

@@ -22,6 +22,10 @@ export class UsuarioService {
     return this.http.put<UsuarioResumen>(`${this.baseUrl}/${id}`, request);
   }
 
+  asignarSede(id: number, sedeId: number): Observable<UsuarioResumen> {
+    return this.http.put<UsuarioResumen>(`${this.baseUrl}/${id}/sede`, { sedeId });
+  }
+
   desactivar(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

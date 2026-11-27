@@ -4,6 +4,9 @@ export interface UsuarioResumen {
   nombreCompleto: string;
   rol: string;
   activo?: boolean;
+  sedeId?: number | null;
+  sedeNombre?: string | null;
+  todasLasSedes?: boolean;
 }
 
 /**
@@ -14,4 +17,6 @@ export interface SupervisorRequest {
   nombreCompleto: string;
   email?: string | null;
   password?: string | null;
+  /** Solo al crear. */
+  sedeId?: number | null;
 }

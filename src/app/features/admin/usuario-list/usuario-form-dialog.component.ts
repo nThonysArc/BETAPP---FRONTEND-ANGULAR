@@ -16,10 +16,12 @@ import {
   UsuarioAdmin,
   UsuarioAdminRequest
 } from '../../../core/models/usuario-admin.model';
+import { Sede } from '../../../core/models/sede.model';
 
 export interface UsuarioFormDialogData {
   usuario: UsuarioAdmin | null;
   catalogo: CatalogoPermisos;
+  sedes: Sede[];
 }
 
 interface ModuloPermisos {
@@ -86,6 +88,23 @@ interface ModuloPermisos {
           </mat-select>
         </mat-form-field>
 
+        @if (!esSuperAdmin()) {
+          <mat-slide-toggle formControlName="todasLasSedes">Acceso a todas las sedes</mat-slide-toggle>
+          @if (!form.get('todasLasSedes')?.value) {
+            <mat-form-field appearance="outline">
+              <mat-label>Sede / planta</mat-label>
+              <mat-select formControlName="sedeId">
+                @for (s of sedes; track s.id) {
+                  <mat-option [value]="s.id">{{ s.nombre }}</mat-option>
+                }
+              </mat-select>
+              @if (form.get('sedeId')?.hasError('required')) {
+                <mat-error>Selecciona la sede</mat-error>
+              }
+            </mat-form-field>
+          }
+        }
+
         @if (esEdicion) {
           <mat-slide-toggle formControlName="activo">Usuario activo</mat-slide-toggle>
         }
@@ -150,7 +169,16 @@ export class UsuarioFormDialogComponent {
   readonly modulos: ModuloPermisos[] = this.agruparPorModulo(this.data.catalogo.permisos);
   readonly marcados = signal<Set<string>>(new Set(this.data.usuario?.permisos ?? []));
 
+  /** Sedes activas, mas la del usuario aunque este desactivada. */
+  readonly sedes: { id: number; nombre: string }[] = this.opcionesDeSede();
+
   readonly form = this.fb.group({
+    todasLasSedes: [
+      this.data.usuario ? this.data.usuario.rol !== 'SUPER_ADMIN' && !!this.data.usuario.todasLasSedes : false
+    ],
+    sedeId: [
+      this.data.usuario?.sedeId ?? (this.data.sedes.length === 1 ? this.data.sedes[0].id : null) as number | null
+    ],
     nombreCompleto: [this.data.usuario?.nombreCompleto ?? '', [Validators.required, Validators.maxLength(150)]],
     email: [
       this.data.usuario?.puedeIniciarSesion === false ? '' : (this.data.usuario?.email ?? ''),
@@ -165,6 +193,15 @@ export class UsuarioFormDialogComponent {
     if (!this.esEdicion) {
       this.aplicarPlantilla();
     }
+  }
+
+  private opcionesDeSede(): { id: number; nombre: string }[] {
+    const opciones: { id: number; nombre: string }[] = [...this.data.sedes];
+    const u = this.data.usuario;
+    if (u?.sedeId && !opciones.some((s) => s.id === u.sedeId)) {
+      opciones.push({ id: u.sedeId, nombre: u.sedeNombre ?? `Sede ${u.sedeId}` });
+    }
+    return opciones;
   }
 
   esSuperAdmin(): boolean {
@@ -234,7 +271,16 @@ export class UsuarioFormDialogComponent {
       }
     }
 
+    const todas = rol === 'SUPER_ADMIN' || !!raw.todasLasSedes;
+    if (!todas && !raw.sedeId) {
+      this.form.get('sedeId')?.setErrors({ required: true });
+      this.form.markAllAsTouched();
+      return;
+    }
+
     const request: UsuarioAdminRequest = {
+      todasLasSedes: todas,
+      sedeId: todas ? null : raw.sedeId,
       nombreCompleto: raw.nombreCompleto!.trim(),
       email: tieneEmail ? raw.email!.trim() : null,
       password: tienePassword ? raw.password!.trim() : null,

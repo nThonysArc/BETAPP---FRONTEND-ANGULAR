@@ -2,6 +2,20 @@
 
 <mat-dialog-content>
   <form [formGroup]="form" class="form-grid">
+    @if (!esEdicion) {
+      <mat-form-field appearance="outline">
+        <mat-label>Sede / planta</mat-label>
+        <mat-select formControlName="sedeId">
+          @for (sede of data.sedes; track sede.id) {
+            <mat-option [value]="sede.id">{{ sede.nombre }}</mat-option>
+          }
+        </mat-select>
+        @if (form.get('sedeId')?.hasError('required')) {
+          <mat-error>Selecciona la sede</mat-error>
+        }
+      </mat-form-field>
+    }
+
     <mat-form-field appearance="outline">
       <mat-label>Nombre completo</mat-label>
       <input matInput formControlName="nombreCompleto" placeholder="Ej: Ana Diaz Lopez" />

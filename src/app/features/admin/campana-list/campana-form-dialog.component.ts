@@ -10,11 +10,14 @@ import { MatButtonModule } from '@angular/material/button';
 
 import { Campana, CampanaRequest } from '../../../core/models/campana.model';
 import { Producto } from '../../../core/models/producto.model';
+import { Sede } from '../../../core/models/sede.model';
 import { toIsoDateString } from '../../../core/utils/date.util';
 
 export interface CampanaFormDialogData {
   campana: Campana | null; // null = creando nueva, con valor = editando
   productos: Producto[];
+  /** Sedes activas a las que el usuario tiene acceso. */
+  sedes: Sede[];
 }
 
 @Component({
@@ -47,7 +50,14 @@ export class CampanaFormDialogComponent {
 
   readonly esEdicion = this.data.campana !== null;
 
+  /** Al editar, la sede actual se muestra aunque haya sido desactivada. */
+  readonly sedes: { id: number; nombre: string }[] = this.opcionesDeSede();
+
   readonly form = this.fb.group({
+    sedeId: [
+      this.data.campana?.sedeId ?? (this.data.sedes.length === 1 ? this.data.sedes[0].id : null),
+      Validators.required
+    ],
     productoId: [this.data.campana?.productoId ?? null, Validators.required],
     nombre: [this.data.campana?.nombre ?? '', Validators.required],
     anio: [this.data.campana?.anio ?? new Date().getFullYear(), Validators.required],
@@ -57,6 +67,15 @@ export class CampanaFormDialogComponent {
     ],
     fechaFin: [this.data.campana?.fechaFin ? new Date(this.data.campana.fechaFin) : null]
   });
+
+  private opcionesDeSede(): { id: number; nombre: string }[] {
+    const opciones: { id: number; nombre: string }[] = [...this.data.sedes];
+    const c = this.data.campana;
+    if (c?.sedeId && !opciones.some((s) => s.id === c.sedeId)) {
+      opciones.push({ id: c.sedeId, nombre: c.sedeNombre ?? `Sede ${c.sedeId}` });
+    }
+    return opciones;
+  }
 
   guardar(): void {
     if (this.form.invalid) {
@@ -68,6 +87,7 @@ export class CampanaFormDialogComponent {
 
     const request: CampanaRequest = {
       productoId: raw.productoId!,
+      sedeId: raw.sedeId!,
       nombre: raw.nombre!,
       anio: raw.anio!,
       fechaInicio: toIsoDateString(raw.fechaInicio!),

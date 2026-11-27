@@ -1,3 +1,5 @@
+import { sufijoSede } from './sede.util';
+
 /**
  * Texto del mensaje que acompana la imagen del reporte al compartirla (WhatsApp, correo).
  * Funciones puras (reciben la hora como parametro) para poder probarlas sin reloj real.
@@ -50,8 +52,10 @@ export function esProcesoVid(plantilla: 'ARANDANO' | 'VID' | null | undefined, n
  *   Vid:      "Buenas tardes, se envía avance por hora de Selección Vid:\n1ra hora"
  * `numeroHora` es la ultima hora registrada (null si aun no hay: se omite esa linea).
  */
-export function construirMensajeReporte(ahora: Date, numeroHora: number | null, proceso: string, vid = false): string {
-  const destino = vid ? 'Selección Vid' : `proceso de ${proceso}`;
+export function construirMensajeReporte(
+  ahora: Date, numeroHora: number | null, proceso: string, vid = false, sede?: string | null
+): string {
+  const destino = (vid ? 'Selección Vid' : `proceso de ${proceso}`) + sufijoSede(sede);
   const base = `${saludoSegunHora(ahora)}, se envía avance por hora de ${destino}`;
   return numeroHora != null ? `${base}:\n${textoHora(numeroHora)}` : `${base}.`;
 }

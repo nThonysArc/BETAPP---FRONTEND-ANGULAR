@@ -61,6 +61,12 @@ export const routes: Routes = [
       import('./features/admin/usuario-list/usuario-list.component').then((m) => m.UsuarioListComponent)
   },
   {
+    path: 'admin/sedes',
+    canActivate: [authGuard, superAdminGuard],
+    loadComponent: () =>
+      import('./features/admin/sede-list/sede-list.component').then((m) => m.SedeListComponent)
+  },
+  {
     path: 'admin/variedades',
     canActivate: [authGuard, permisoGuard('CATALOGOS_ADMINISTRAR')],
     loadComponent: () =>

@@ -48,6 +48,7 @@ export class MaquinaListComponent {
   readonly nombreCampana = signal<string>('');
   readonly mostrarInactivas = signal(false);
 
+  private sedeId: number | undefined;
   private readonly campanaId = Number(this.route.snapshot.paramMap.get('campanaId'));
 
   constructor() {
@@ -63,7 +64,10 @@ export class MaquinaListComponent {
     this.cargando.set(true);
 
     this.campanaService.obtener(this.campanaId).subscribe({
-      next: (campana) => this.nombreCampana.set(campana.nombre)
+      next: (campana) => {
+        this.nombreCampana.set(campana.sedeNombre ? `${campana.nombre} · ${campana.sedeNombre}` : campana.nombre);
+        this.sedeId = campana.sedeId;
+      }
     });
 
     this.maquinaService.listarPorCampana(this.campanaId, this.mostrarInactivas()).subscribe({
@@ -81,7 +85,7 @@ export class MaquinaListComponent {
   abrirNuevaMaquina(): void {
     const ref = this.dialog.open(MaquinaFormDialogComponent, {
       width: '420px',
-      data: { maquina: null, campanaId: this.campanaId }
+      data: { maquina: null, campanaId: this.campanaId, sedeId: this.sedeId }
     });
 
     ref.afterClosed().subscribe((request: MaquinaRequest | null) => {
@@ -106,7 +110,7 @@ export class MaquinaListComponent {
   editarMaquina(maquina: Maquina): void {
     const ref = this.dialog.open(MaquinaFormDialogComponent, {
       width: '420px',
-      data: { maquina, campanaId: this.campanaId }
+      data: { maquina, campanaId: this.campanaId, sedeId: this.sedeId }
     });
 
     ref.afterClosed().subscribe((request: MaquinaRequest | null) => {

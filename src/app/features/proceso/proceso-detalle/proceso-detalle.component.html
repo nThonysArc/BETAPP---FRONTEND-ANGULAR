@@ -22,7 +22,7 @@
     <p class="vacio">No se pudo cargar este proceso.</p>
   } @else {
     <div class="header-proceso">
-      <h2>{{ proceso()!.campanaNombre }} - {{ proceso()!.fecha }}</h2>
+      <h2>{{ proceso()!.campanaNombre }}@if (proceso()!.sedeNombre) { · {{ proceso()!.sedeNombre }} } - {{ proceso()!.fecha }}</h2>
       <mat-chip [color]="proceso()!.estado === 'ABIERTO' ? 'primary' : undefined" [highlighted]="true">
         {{ proceso()!.estado }}
       </mat-chip>

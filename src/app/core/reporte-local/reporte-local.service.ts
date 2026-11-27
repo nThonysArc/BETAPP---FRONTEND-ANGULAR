@@ -10,6 +10,7 @@ import { IngresoMateriaPrimaService } from '../services/ingreso-materia-prima.se
 import { MaquinaService } from '../services/maquina.service';
 import { ProcesoDiarioService } from '../services/proceso-diario.service';
 import { ProductoService } from '../services/producto.service';
+import { sufijoSede } from '../utils/sede.util';
 import { respuestaAvanceLocal } from './avance-vivo-local';
 import { Imagen, cargarImagen, renderizarReportePng } from './reporte-canvas';
 import { ReporteDatos, construirDatosReporte } from './reporte-datos';
@@ -25,6 +26,7 @@ export interface ReporteLocal {
   plantilla: 'ARANDANO' | 'VID';
   producto: string;
   anio: number | null;
+  sede: string | null;
   fecha: string;
   version: string;
 }
@@ -100,7 +102,7 @@ export class ReporteLocalService {
                 const cortes = lista as Corte[];
                 const base = {
                   estado: proceso.estado as 'ABIERTO' | 'CERRADO', plantilla, producto: campana.productoNombre,
-                  anio: campana.anio ?? null, fecha: proceso.fecha,
+                  anio: campana.anio ?? null, sede: proceso.sedeNombre ?? null, fecha: proceso.fecha,
                   version: `local:${proceso.proyeccionJabas ?? ''}:${proceso.stockAnteriorJabas ?? ''}:${proceso.stockAnteriorFecha ?? ''}:${lista.length}:${ingresos.length}:` +
                     lista.map((c) => `${c.pesoTotalEfectivo}/${c.jabasTotalEfectivo}`).join(',')
                 };
@@ -119,7 +121,10 @@ export class ReporteLocalService {
                   return { ...base, datos: null, vid: { horas, resultado, advertencias: validarVid(horas, resultado) } };
                 }
                 const datos = construirDatosReporte(
-                  { fechaProceso: proceso.fecha, productoNombre: campana.productoNombre, anio: campana.anio ?? null, supervisorPorMaquina },
+                  {
+                    fechaProceso: proceso.fecha, productoNombre: campana.productoNombre, anio: campana.anio ?? null,
+                    sedeNombre: proceso.sedeNombre, supervisorPorMaquina
+                  },
                   ingresos, cortes
                 );
                 return { ...base, datos, vid: null };
@@ -143,7 +148,7 @@ export class ReporteLocalService {
             this.foto(slug, '')
           ]);
           return renderizarReporteVidPng({
-            titulo: 'AVANCE POR HORA DE SELECCIÓN ' + r.producto.toLocaleUpperCase('en-US') + (r.anio != null ? ' ' + r.anio : ''),
+            titulo: 'AVANCE POR HORA DE SELECCIÓN ' + r.producto.toLocaleUpperCase('en-US') + (r.anio != null ? ' ' + r.anio : '') + sufijoSede(r.sede),
             fechaProceso: r.fecha, resultado: r.vid.resultado, logo, fotoIzquierda: izq ?? der, fotoDerecha: der
           });
         }

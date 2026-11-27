@@ -1,3 +1,4 @@
+import { supervisoresDeSede } from '../../../core/utils/sede.util';
 import { CalculadoraSumasDirective } from '../../../shared/calculadora-sumas/calculadora-sumas.directive';
 import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -211,6 +212,19 @@ export class CorteFormComponent {
     this.supervisorPorMaquina.set(maquinaId, maquina?.supervisorId ?? null);
   }
 
+  /** Los de la sede de la campana, mas el sugerido de alguna maquina aunque luego haya cambiado de sede. */
+  private supervisoresParaCampana(
+    todos: UsuarioResumen[], sedeId: number | undefined, maquinas: Maquina[]
+  ): UsuarioResumen[] {
+    const opciones = [...supervisoresDeSede(todos, sedeId)];
+    maquinas.forEach((m) => {
+      if (m.supervisorId && !opciones.some((u) => u.id === m.supervisorId)) {
+        opciones.push({ id: m.supervisorId, nombreCompleto: m.supervisorNombre ?? `Usuario ${m.supervisorId}`, rol: 'SUPERVISOR' });
+      }
+    });
+    return opciones;
+  }
+
   /** Carga los supervisores del corte (plantilla o corte existente) y agrega a la lista a los que ya no estan activos. */
   private precargarSupervisores(supervisores: CorteSupervisor[] | undefined, activos: UsuarioResumen[]): void {
     const opciones = [...activos];
@@ -292,7 +306,7 @@ export class CorteFormComponent {
 
                     // Primero los supervisores del corte: al agregar filas, las maquinas
                     // que ya tienen supervisor lo conservan y solo las nuevas usan el sugerido.
-                    this.precargarSupervisores((corte as any).supervisores, supervisores);
+                    this.precargarSupervisores((corte as any).supervisores, this.supervisoresParaCampana(supervisores, campana.sedeId, maquinas));
 
                     if (this.esEdicion) {
                       const c = corte as any;

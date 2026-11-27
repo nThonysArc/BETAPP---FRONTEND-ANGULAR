@@ -38,6 +38,14 @@ export interface ReporteCompartirData {
  *   se usa en computador, junto con "Copiar imagen" para pegarla en la conversacion.
  * - "Descargar": guarda el PNG.
  */
+/** Datos del proceso que definen el mensaje, el asunto y el nombre de la imagen. */
+interface ContextoEnvio {
+  producto: string;
+  anio: number | null;
+  fecha: string;
+  sede: string | null;
+}
+
 @Component({
   selector: 'app-reporte-compartir-dialog',
   standalone: true,
@@ -173,7 +181,7 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
   cc = '';
   saludoA = '';
   continuarHilo = false;
-  private contexto: { producto: string; anio: number | null; fecha: string } | null = null;
+  private contexto: ContextoEnvio | null = null;
   private anteriores: string[] = [];
 
   private blob: Blob | null = null;
@@ -195,8 +203,9 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
       cortes: this.corteService.listar(this.data.procesoDiarioId).pipe(catchError(() => of(null))),
       // Producto del proceso (proceso -> campana -> producto) para nombrar el cultivo en el mensaje.
       producto: this.procesoService.obtener(this.data.procesoDiarioId).pipe(
-        switchMap((p) => this.campanaService.obtener(p.campanaId).pipe(map((c) => ({ ...c, fecha: p.fecha })))),
-        map((c) => ({ producto: c.productoNombre, anio: c.anio ?? null, fecha: c.fecha })),
+        switchMap((p) => this.campanaService.obtener(p.campanaId).pipe(
+          map((c) => ({ ...c, fecha: p.fecha, sede: p.sedeNombre ?? null })))),
+        map((c) => ({ producto: c.productoNombre, anio: c.anio ?? null, fecha: c.fecha, sede: c.sede })),
         catchError(() => of(null))
       )
     }).subscribe({
@@ -218,7 +227,8 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
         this.mensaje = construirMensajeReporte(
           new Date(), ultima,
           producto ? nombreProcesoParaMensaje(producto.producto) : procesoPorDefecto(avance?.plantilla),
-          vid
+          vid,
+          producto?.sede
         );
         if (producto) this.prepararCorreo(producto);
         this.cargando.set(false);
@@ -235,7 +245,8 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
   }
 
   private archivo(): File {
-    return new File([this.blob!], `avance-${this.data.fecha ?? 'reporte'}.png`, { type: 'image/png' });
+    const sede = this.contexto?.sede ? `-${this.contexto.sede.trim().replace(/\s+/g, '-')}` : '';
+    return new File([this.blob!], `avance${sede}-${this.data.fecha ?? 'reporte'}.png`, { type: 'image/png' });
   }
 
   async compartir(): Promise<void> {
@@ -293,7 +304,7 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
     return `betaapp.correo.hilo.${this.data.procesoDiarioId}`;
   }
 
-  private prepararCorreo(ctx: { producto: string; anio: number | null; fecha: string }): void {
+  private prepararCorreo(ctx: ContextoEnvio): void {
     this.contexto = ctx;
     try {
       const cfg = JSON.parse(localStorage.getItem('betaapp.correo.config') ?? '{}');
@@ -311,7 +322,7 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
 
   actualizarAsunto(): void {
     if (!this.contexto) return;
-    const base = asuntoBase(this.contexto.producto, this.contexto.anio, this.contexto.fecha);
+    const base = asuntoBase(this.contexto.producto, this.contexto.anio, this.contexto.fecha, this.contexto.sede);
     // Mismo asunto en todos los correos del dia, sin "RE:": Outlook agrupa la conversacion por asunto.
     this.asunto = base;
   }

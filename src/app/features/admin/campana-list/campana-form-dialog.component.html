@@ -3,6 +3,21 @@
 <mat-dialog-content>
   <form [formGroup]="form" class="form-grid">
     <mat-form-field appearance="outline">
+      <mat-label>Sede / planta</mat-label>
+      <mat-select formControlName="sedeId">
+        @for (sede of sedes; track sede.id) {
+          <mat-option [value]="sede.id">{{ sede.nombre }}</mat-option>
+        }
+      </mat-select>
+      @if (esEdicion) {
+        <mat-hint>Solo se puede cambiar si la campana no tiene procesos.</mat-hint>
+      }
+      @if (form.get('sedeId')?.hasError('required') && form.get('sedeId')?.touched) {
+        <mat-error>Selecciona la sede</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
       <mat-label>Producto</mat-label>
       <mat-select formControlName="productoId">
         @for (producto of data.productos; track producto.id) {

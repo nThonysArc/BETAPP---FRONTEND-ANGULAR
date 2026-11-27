@@ -1,3 +1,4 @@
+import { sufijoSede } from '../../../core/utils/sede.util';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -260,7 +261,7 @@ export class ProcesoDetalleComponent {
         this.descargandoExcel.set(false);
         if (!resp.body) return;
         const nombre = ReporteService.nombreDeArchivo(resp.headers.get('Content-Disposition'))
-          ?? `AVANCE POR HORA PROCESO ${proceso.fecha}.xlsx`;
+          ?? `AVANCE POR HORA PROCESO${sufijoSede(proceso.sedeNombre)} - ${proceso.fecha}.xlsx`;
         const url = URL.createObjectURL(resp.body);
         const enlace = document.createElement('a');
         enlace.href = url;

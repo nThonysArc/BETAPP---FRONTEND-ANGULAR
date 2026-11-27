@@ -9,8 +9,11 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSelectModule } from '@angular/material/select';
 
 import { UsuarioService } from '../../../core/services/usuario.service';
+import { SedeService } from '../../../core/services/sede.service';
+import { Sede } from '../../../core/models/sede.model';
 import { SupervisorRequest, UsuarioResumen } from '../../../core/models/usuario.model';
 import { SupervisorFormDialogComponent } from './supervisor-form-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
@@ -29,23 +32,44 @@ import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading
     MatDialogModule,
     MatSnackBarModule,
     MatSlideToggleModule,
+    MatSelectModule,
     LoadingSpinnerComponent
   ],
   templateUrl: './supervisor-list.component.html'
 })
 export class SupervisorListComponent {
   private readonly usuarioService = inject(UsuarioService);
+  private readonly sedeService = inject(SedeService);
   private readonly dialog = inject(MatDialog);
+  readonly sedes = signal<Sede[]>([]);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
 
-  readonly columnas = ['nombre', 'activo', 'acciones'];
+  readonly columnas = ['nombre', 'sede', 'activo', 'acciones'];
   readonly supervisores = signal<UsuarioResumen[]>([]);
   readonly cargando = signal(true);
   readonly mostrarInactivos = signal(false);
 
   constructor() {
+    this.sedeService.listar().subscribe({
+      next: (sedes) => this.sedes.set(sedes),
+      error: () => this.snackBar.open('Error al cargar las sedes', 'Cerrar', { duration: 4000 })
+    });
     this.cargarSupervisores();
+  }
+
+  /** Cambio de sede en un paso desde la tabla. Si falla, se recarga para no mostrar un valor que no se guardo. */
+  asignarSede(supervisor: UsuarioResumen, sedeId: number): void {
+    this.usuarioService.asignarSede(supervisor.id, sedeId).subscribe({
+      next: (actualizado) => {
+        this.supervisores.update((lista) => lista.map((s) => (s.id === actualizado.id ? actualizado : s)));
+        this.snackBar.open(`${actualizado.nombreCompleto}: ${actualizado.sedeNombre}`, 'Cerrar', { duration: 3000 });
+      },
+      error: (err) => {
+        this.snackBar.open(err.error?.message ?? 'No se pudo cambiar la sede', 'Cerrar', { duration: 4000 });
+        this.cargarSupervisores();
+      }
+    });
   }
 
   onToggleMostrarInactivos(valor: boolean): void {
@@ -70,7 +94,7 @@ export class SupervisorListComponent {
   abrirNuevoSupervisor(): void {
     const ref = this.dialog.open(SupervisorFormDialogComponent, {
       width: '440px',
-      data: { supervisor: null }
+      data: { supervisor: null, sedes: this.sedes() }
     });
 
     ref.afterClosed().subscribe((request: SupervisorRequest | null) => {
@@ -91,7 +115,7 @@ export class SupervisorListComponent {
   editarSupervisor(supervisor: UsuarioResumen): void {
     const ref = this.dialog.open(SupervisorFormDialogComponent, {
       width: '440px',
-      data: { supervisor }
+      data: { supervisor, sedes: this.sedes() }
     });
 
     ref.afterClosed().subscribe((request: SupervisorRequest | null) => {

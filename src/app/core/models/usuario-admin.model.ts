@@ -8,6 +8,9 @@ export interface UsuarioAdmin {
   activo: boolean;
   puedeIniciarSesion: boolean;
   permisos: string[];
+  sedeId?: number | null;
+  sedeNombre?: string | null;
+  todasLasSedes?: boolean;
 }
 
 export interface PermisoItem {
@@ -31,4 +34,6 @@ export interface UsuarioAdminRequest {
   rol: RolUsuario;
   activo?: boolean | null;
   permisos: string[];
+  sedeId?: number | null;
+  todasLasSedes?: boolean;
 }
