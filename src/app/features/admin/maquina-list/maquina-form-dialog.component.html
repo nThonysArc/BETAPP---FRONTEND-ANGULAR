@@ -10,6 +10,18 @@
       }
     </mat-form-field>
 
+    @if (plantas().length > 1) {
+      <mat-form-field appearance="outline">
+        <mat-label>Planta</mat-label>
+        <mat-select formControlName="plantaId">
+          @for (p of plantas(); track p.id) {
+            <mat-option [value]="p.id">{{ p.nombre }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>El avance suma cada planta por separado.</mat-hint>
+      </mat-form-field>
+    }
+
     <mat-form-field appearance="outline">
       <mat-label>Orden</mat-label>
       <input matInput type="number" formControlName="orden" />

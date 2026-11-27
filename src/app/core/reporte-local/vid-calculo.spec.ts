@@ -70,7 +70,7 @@ describe('Vid en el dispositivo (paridad con el servidor)', () => {
     expect(adv[7].mensaje).toBe('MODULO 1 repite 560 jabas en las horas 3 y 4 con tiempos de operacion distintos.');
   });
 
-  it('avisa de stock negativo y del procesado por dia descuadrado', () => {
+  it('avisa de stock negativo', () => {
     const r = calcularVid(horas, ctx({ ingresoDia: 100 }));
     expect(validarVid(horas, r).some((a) => a.codigo === 'STOCK_NEGATIVO')).toBeTrue();
   });
@@ -81,9 +81,54 @@ describe('Vid en el dispositivo (paridad con el servidor)', () => {
     expect(rendimiento(100, 0)).toBeNull();
   });
 
-  it('separa el procesado por dia de cosecha', () => {
-    const r = calcularVid([h(1, '08:00', '09:00', 100, null, '2026-11-03'), h(2, '09:00', '10:00', 50, null)], ctx());
-    expect(r.porDia).toEqual([{ fecha: '2026-11-03', jabas: 100 }, { fecha: '2026-11-04', jabas: 50 }]);
+  // Espejo de las pruebas de AvanceVidTest.java.
+  const fresco = { id: 1, nombre: 'Fresco', orden: 1, principal: true };
+  const congelado = { id: 2, nombre: 'Congelado', orden: 2, principal: false };
+  const en = (planta: typeof fresco, id: number, jabas: number, supervisor: string) =>
+    ({ maquinaId: id, modulo: `MODULO ${id}`, variedad: 'SWEET GLOBE', personas: 10, jabas, supervisor, observacion: null, almuerzo: false, planta });
+  const dosPlantas = (totalAjustado: number | null): HoraVid => ({
+    numero: 1, inicio: '14:10', fin: '15:10', fechaCosecha: null, totalAjustado,
+    modulos: [en(congelado, 5, 800, 'ELVIRA'), en(fresco, 1, 1480, 'MAIZA'), en(fresco, 2, 1287, 'NATIVIDAD'),
+      en(congelado, 6, 600, 'AYDEE'), en(fresco, 3, 400, 'ANTONI'), en(fresco, 4, 645, 'MARIA')]
+  });
+
+  it('cada planta suma por separado, el acumulado es uno solo y las otras plantas van al final resaltadas', () => {
+    const r = calcularVid([dosPlantas(null)], ctx());
+    expect(r.bloques[0].subtotales).toEqual([{ primeraFila: 0, filas: 4, total: 3812 }, { primeraFila: 4, filas: 2, total: 1400 }]);
+    expect(r.bloques[0].acumulado).toBe(5212);
+    expect(r.supervisores.map((s) => s.resaltado)).toEqual([false, false, false, false, true, true]);
+  });
+
+  it('con total ajustado la hora muestra una sola celda', () => {
+    const r = calcularVid([dosPlantas(5000)], ctx());
+    expect(r.bloques[0].subtotales).toEqual([{ primeraFila: 0, filas: 6, total: 5000 }]);
+  });
+
+  const procesar = (jabas: number, extra: object) => calcularVid([h(1, '08:00', '09:00', jabas, null)], ctx(extra));
+
+  it('consume primero la fruta mas antigua (reporte del 26/11)', () => {
+    const r = procesar(16187, { fechaProceso: '2026-11-26', ingresoDia: 27567, stockAnterior: 1879, stockAnteriorFecha: '2026-11-25' });
+    expect(r.ingresos).toEqual([
+      { fecha: '2026-11-25', jabas: 1879, estatus: 'PROCESADO' }, { fecha: '2026-11-26', jabas: 27567, estatus: 'STOCK' }
+    ]);
+    expect(r.stock).toBe(13259);
+  });
+
+  it('sin stock digitado los lotes anteriores muestran su saldo', () => {
+    const r = procesar(250, {
+      ingresoDia: 500, ingresoAnterior: 400, acumuladoAnterior: 150,
+      ingresosDia: [{ fecha: '2026-11-04', jabas: 500 }],
+      ingresosAnteriores: [{ fecha: '2026-11-02', jabas: 100 }, { fecha: '2026-11-03', jabas: 300 }]
+    });
+    expect(r.ingresos).toEqual([
+      { fecha: '2026-11-03', jabas: 250, estatus: 'PROCESADO' }, { fecha: '2026-11-04', jabas: 500, estatus: 'STOCK' }
+    ]);
+  });
+
+  it('el deficit de dias previos se descuenta de lo de hoy', () => {
+    const r = procesar(300, { ingresoDia: 1000, ingresoAnterior: 200, acumuladoAnterior: 900 });
+    expect(r.deficitAnterior).toBe(700);
+    expect(r.ingresos).toEqual([{ fecha: '2026-11-04', jabas: 1000, estatus: 'PROCESADO' }]);
   });
 });
 

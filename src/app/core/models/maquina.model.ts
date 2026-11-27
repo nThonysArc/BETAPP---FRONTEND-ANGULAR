@@ -6,6 +6,10 @@ export interface Maquina {
   supervisorNombre: string | null;
   orden: number;
   activo: boolean;
+  plantaId?: number;
+  plantaNombre?: string;
+  plantaOrden?: number;
+  plantaPrincipal?: boolean;
 }
 
 export interface MaquinaRequest {
@@ -13,4 +17,6 @@ export interface MaquinaRequest {
   nombre: string;
   supervisorId?: number | null;
   orden?: number;
+  /** null = al crear, la planta principal; al editar, se conserva. */
+  plantaId?: number | null;
 }

@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ProcesoDiario, ProcesoDiarioRequest } from '../models/proceso-diario.model';
+import { ProcesoDiario, ProcesoDiarioRequest, Arrastre } from '../models/proceso-diario.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProcesoDiarioService {
@@ -26,8 +26,8 @@ export class ProcesoDiarioService {
   }
 
   /** Jabas de dias previos de la campana (ingresadas y procesadas); lo usa el reporte de Vid, tambien sin conexion. */
-  arrastre(id: number): Observable<{ ingresoAnteriorJabas: number; acumuladoAnteriorJabas: number }> {
-    return this.http.get<{ ingresoAnteriorJabas: number; acumuladoAnteriorJabas: number }>(`${this.baseUrl}/${id}/arrastre`);
+  arrastre(id: number): Observable<Arrastre> {
+    return this.http.get<Arrastre>(`${this.baseUrl}/${id}/arrastre`);
   }
 
   /** Guarda la proyeccion de jabas del dia (Vid); null la borra. */

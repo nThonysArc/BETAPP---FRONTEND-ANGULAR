@@ -6,10 +6,13 @@ export interface IngresoMateriaPrima {
   kilos: number;
   pesoPromedioPorJaba: number | null;
   actualizadoEn: string;
+  fechaCosecha?: string | null;
 }
 
 export interface IngresoMateriaPrimaRequest {
   variedadId: number;
   jabas: number;
   kilos: number;
+  /** Solo Vid; sin dato = el dia del proceso. */
+  fechaCosecha?: string;
 }

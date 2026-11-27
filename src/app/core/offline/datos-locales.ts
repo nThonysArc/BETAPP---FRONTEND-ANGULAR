@@ -201,12 +201,14 @@ export function construirIngresoLocal(
   nombres: ResolutorNombres
 ): IngresoMateriaPrima {
   return {
-    id: existente?.id ?? -request.variedadId,
+    // Id temporal negativo y unico por variedad y fecha de cosecha.
+    id: existente?.id ?? -Number(`${request.variedadId}${(request.fechaCosecha ?? '').replace(/-/g, '')}`),
     variedadId: request.variedadId,
     variedadNombre: existente?.variedadNombre ?? nombres.variedad(request.variedadId) ?? `Variedad ${request.variedadId}`,
     jabas: request.jabas,
     kilos: request.kilos,
     pesoPromedioPorJaba: request.jabas > 0 ? redondear(request.kilos / request.jabas) : null,
-    actualizadoEn: new Date().toISOString()
+    actualizadoEn: new Date().toISOString(),
+    ...(request.fechaCosecha ? { fechaCosecha: request.fechaCosecha } : {})
   };
 }

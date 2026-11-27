@@ -8,7 +8,7 @@
  */
 import { Imagen, escalaSegura } from './reporte-canvas';
 import {
-  BloqueHoraVid, FilaModuloVid, ProcesadoDiaVid, ResultadoVid, bloqueTodoAlmuerzo
+  BloqueHoraVid, FilaModuloVid, ResultadoVid, bloqueTodoAlmuerzo
 } from './vid-calculo';
 
 // ---- Paleta ----
@@ -16,6 +16,8 @@ const GUINDA = 'rgb(184,17,52)';
 const GUINDA_OSCURO = 'rgb(172,16,49)';
 const ROSA = 'rgb(247,233,236)';
 const ROSA_FUERTE = 'rgb(236,200,208)';
+/** Supervisores de una planta distinta de la principal. */
+const ROSA_RESALTE = 'rgb(230,153,153)';
 const NEGRO = 'rgb(0,0,0)';
 const GRILLA = 'rgb(30,30,30)';
 const BLANCO = 'rgb(255,255,255)';
@@ -62,7 +64,6 @@ export interface EntradaVid {
 // ---- Formatos (igual que el servidor) ----
 const miles = (v: number): string => Math.round(v).toLocaleString('en-US', { useGrouping: true, maximumFractionDigits: 0 });
 const num = (v: number | null | undefined): string => miles(v ?? 0);
-const plano = (v: number | null | undefined): string => String(Math.round(v ?? 0));
 const dos = (n: number): string => String(n).padStart(2, '0');
 const hora24 = (t: string): string => {
   const [h, m] = t.split(':');
@@ -73,18 +74,12 @@ const fechaLarga = (f: string): string => {
   const [a, m, d] = f.split('-').map(Number);
   return `${dos(d)}/${dos(m)}/${a}`;
 };
-const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = (f: string): string => {
   const [, m, d] = f.split('-').map(Number);
   return `${dos(d)}-${MESES[m - 1]}`;
 };
-const fechaPunto = (f: string): string => {
-  const [, m, d] = f.split('-').map(Number);
-  return `${dos(d)}.${dos(m)}`;
-};
 const mayus = (s: string | null | undefined): string => (s ?? '').toLocaleUpperCase('es-PE');
-
-const conArrastre = (r: ResultadoVid): boolean => r.porDia.length > 1;
 
 const textoObs = (f: FilaModuloVid): string =>
   f.observacion && f.observacion.trim() !== '' ? f.observacion.trim() : '';
@@ -233,7 +228,7 @@ function pintar(g: CanvasRenderingContext2D, p: Pintor, e: EntradaVid): number {
   const yTabla = Math.max(166, finIndicadores + 28);
   const finTabla = tabla(p, r, yTabla);
   const finPie = pie(p, r, finTabla);
-  const finResumen = resumenSupervisores(p, r, finTabla + 106);
+  const finResumen = resumenSupervisores(p, r, finTabla + 80);
   g.restore();
   return Math.max(finResumen, finPie) + 24;
 }
@@ -248,33 +243,40 @@ function cabecera(p: Pintor, e: EntradaVid): void {
   p.texto(fechaLarga(e.fechaProceso), 122, 77, 72, 13.5, 1, true, 8.3, NEGRO, 0);
 }
 
+/** Proyeccion, tabla de ingresos por fecha de cosecha, procesado y stock total. */
 function indicadores(p: Pintor, r: ResultadoVid): number {
-  let y = 77;
-  y = renglonIndicador(p, y, 'PROYECCION', plano(r.proyeccion));
-  // El stock de dias previos va aparte del ingreso del dia: son fruta distinta.
-  // Solo si de verdad quedo fruta: con 0 (o sin dato) la fila no aparece.
-  if (r.stockAnterior > 0) {
-    const etiqueta = r.stockAnteriorFecha ? `STOCK ANTERIOR ${fechaCorta(r.stockAnteriorFecha)}` : 'STOCK ANTERIOR';
-    y = renglonIndicador(p, y, etiqueta, plano(r.stockAnterior));
+  let y = renglonIndicador(p, 77, 'PROYECCION', num(r.proyeccion), 'JABAS');
+
+  y += 8;
+  const x = [491.5, 641, 731.5, 840];
+  ['FECHA', 'JABAS', 'ESTATUS'].forEach((t, c) => {
+    p.caja(x[c], y, x[c + 1] - x[c], 14.5, GUINDA, GRILLA, FINO);
+    p.texto(t, x[c], y, x[c + 1] - x[c], 14.5, 1, true, 7.9, BLANCO, 0);
+  });
+  y += 14.5;
+  for (const l of r.ingresos) {
+    [fechaCorta(l.fecha), num(l.jabas), l.estatus].forEach((t, c) => {
+      p.caja(x[c], y, x[c + 1] - x[c], 13.5, BLANCO, GRILLA, FINO);
+      p.texto(t, x[c], y, x[c + 1] - x[c], 13.5, 1, true, 7.7, NEGRO, 0);
+    });
+    y += 13.5;
   }
-  y = renglonIndicador(p, y, 'INGRESO HASTA EL MOMENTO', plano(r.ingresoDia));
-  if (conArrastre(r)) {
-    const dias = [...r.porDia].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
-    for (const d of dias) if (d.jabas !== 0) y = renglonIndicador(p, y, fechaCorta(d.fecha), plano(d.jabas));
-  }
-  y = renglonIndicador(p, y + 5, 'PROCESADO', num(r.procesadoDia));
-  y = renglonIndicador(p, y + 5, 'STOCK TOTAL', plano(r.stock));
-  return y;
+
+  y = renglonIndicador(p, y + 8, 'PROCESADO', num(r.procesadoDia), null);
+  return renglonIndicador(p, y + 8, 'STOCK TOTAL', num(r.stock), 'JABAS');
 }
 
-function renglonIndicador(p: Pintor, y: number, etiqueta: string, valor: string): number {
+/** unidad null = la fila no lleva tercera celda. */
+function renglonIndicador(p: Pintor, y: number, etiqueta: string, valor: string, unidad: string | null): number {
   const h = 13.5;
   p.caja(491.5, y, 149.5, h, GUINDA, GRILLA, FINO);
   p.texto(etiqueta, 491.5, y, 149.5, h, 1, true, 7.9, BLANCO, 0);
   p.caja(641, y, 90.5, h, BLANCO, GRILLA, FINO);
   p.texto(valor, 641, y, 90.5, h, 1, true, 7.7, NEGRO, 0);
-  p.caja(731.5, y, 108.5, h, BLANCO, GRILLA, FINO);
-  p.texto('JABAS', 731.5, y, 108.5, h, 1, true, 7.7, NEGRO, 0);
+  if (unidad != null) {
+    p.caja(731.5, y, 108.5, h, BLANCO, GRILLA, FINO);
+    p.texto(unidad, 731.5, y, 108.5, h, 1, true, 7.7, NEGRO, 0);
+  }
   return y + h;
 }
 
@@ -367,7 +369,14 @@ function bloque(p: Pintor, b: BloqueHoraVid, y: number, omitir: [number, number,
   p.caja(E[0], y, ANCHO - E[0], total, ROSA, null, 0);
   p.texto(String(b.numero), 0, y, 2 * 106, alturas[0], 1, true, 8.6, NEGRO, 0);
   p.texto(rangoHora(b.inicio, b.fin), E[C_HORA], y, E[C_MODULO] - E[C_HORA], total, 1, true, 7.2, NEGRO, 12);
-  p.texto(num(b.totalHora), E[C_TOTAL], y, E[C_ACUM] - E[C_TOTAL], total, 1, false, FUENTE_DATO, NEGRO, 0);
+  // Total por planta (celdas combinadas por grupo); el acumulado de la hora es una sola celda.
+  const sumaAlturas = (desde: number, hasta: number) => alturas.slice(desde, hasta).reduce((a, h) => a + h, 0);
+  for (const s of b.subtotales) {
+    const desde = y + sumaAlturas(0, s.primeraFila);
+    const alto = s.filas === 0 ? total : sumaAlturas(s.primeraFila, s.primeraFila + s.filas);
+    p.texto(num(s.total), E[C_TOTAL], desde, E[C_ACUM] - E[C_TOTAL], alto, 1, false, FUENTE_DATO, NEGRO, 0);
+    if (s.primeraFila > 0) p.linea(E[C_TOTAL], desde, E[C_ACUM], desde, GRILLA, FINO, false);
+  }
   p.texto(num(b.acumulado), E[C_ACUM], y, E[C_REND] - E[C_ACUM], total, 1, false, FUENTE_DATO, NEGRO, 0);
 
   let yy = y;
@@ -381,7 +390,7 @@ function bloque(p: Pintor, b: BloqueHoraVid, y: number, omitir: [number, number,
       omitir.push([C_JABAS, yy, yy + h]);
     } else {
       p.texto(String(f.personas), E[C_PERSONAS], yy, E[C_JABAS] - E[C_PERSONAS], h, 1, false, FUENTE_DATO, NEGRO, 0);
-      p.texto(plano(f.jabas), E[C_JABAS], yy, E[C_TOTAL] - E[C_JABAS], h, 1, false, FUENTE_DATO, NEGRO, 0);
+      p.texto(num(f.jabas), E[C_JABAS], yy, E[C_TOTAL] - E[C_JABAS], h, 1, false, FUENTE_DATO, NEGRO, 0);
       p.texto(f.rendimiento == null ? '0' : String(f.rendimiento), E[C_REND], yy, E[C_OBS] - E[C_REND], h, 1, false, FUENTE_DATO, NEGRO, 0);
     }
     observacion(p, textoObs(f), E[C_OBS] + 4, yy, E[C_OBS + 1] - E[C_OBS] - 8, h);
@@ -418,54 +427,31 @@ function pie(p: Pintor, r: ResultadoVid, yTabla: number): number {
   p.linea(E[C_MODULO], y, E[C_TOTAL], y, GRILLA, FINO, false);
   p.linea(E[C_JABAS], yTabla, E[C_JABAS], y, GRILLA, FINO, false);
   p.caja(E[C_MODULO], yTabla, E[C_TOTAL] - E[C_MODULO], y - yTabla, null, GRILLA, FINO);
-
-  if (!conArrastre(r)) return y;
-
-  const x = E[C_REND];
-  const yBarra = yTabla + 73.5;
-  p.caja(x, yBarra, 160, 12.5, GUINDA, GRILLA, FINO);
-  p.texto('PROCESADO', x + 8, yBarra, 150, 12.5, 0, true, 7.9, BLANCO, 0);
-
-  let yy = yTabla + 106;
-  for (const d of r.porDia as ProcesadoDiaVid[]) {
-    p.caja(x, yy, 69.5, 24.5, GUINDA, GRILLA, FINO);
-    p.texto('PROCESADO\n' + fechaPunto(d.fecha), x, yy, 69.5, 24.5, 1, true, 6.2, BLANCO, 11.5);
-    p.caja(E[C_OBS], yy, 90.5, 24.5, BLANCO, GRILLA, FINO);
-    p.texto(num(d.jabas), E[C_OBS] + 2, yy + 5, 54, 18, 0, false, 7.7, NEGRO, 0);
-    p.texto('JABAS', E[C_OBS] + 36, yy + 5, 52, 18, 2, false, 7.7, NEGRO, 0);
-    yy += 24.5;
-  }
-  p.caja(E[C_OBS], yy, 90.5, 21, GUINDA, GRILLA, FINO);
-  p.texto(num(r.procesadoDia), E[C_OBS] + 2, yy, 54, 21, 0, true, 7.9, BLANCO, 0);
-  p.texto('JABAS', E[C_OBS] + 36, yy, 52, 21, 2, false, 7.9, BLANCO, 0);
-  return Math.max(y, yy + 21);
+  return y;
 }
 
+/** Un renglon por supervisor + modulo: nombre, modulo, variedad, jabas. */
 function resumenSupervisores(p: Pintor, r: ResultadoVid, y0: number): number {
-  const h = 22;
-  let y = y0;
+  const x = [80, E[C_MODULO], E[C_PERSONAS], E[C_JABAS], E[C_TOTAL]];
+  ['SUPERVISOR', 'MODULO', 'VARIEDAD', 'JABAS'].forEach((t, c) => {
+    p.caja(x[c], y0, x[c + 1] - x[c], 16, GUINDA, GRILLA, FINO);
+    p.texto(t, x[c], y0, x[c + 1] - x[c], 16, 1, true, 7.6, BLANCO, 0);
+  });
+  const h = 18;
+  let y = y0 + 16;
   for (const s of r.supervisores) {
-    p.caja(80, y, 99.5, h, ROSA, null, 0);
-    p.texto(s.supervisor, 80, y, 99.5, h, 1, true, 6.6, NEGRO, 0);
-    p.caja(E[C_MODULO], y, 70, h, ROSA, null, 0);
-    p.texto(s.modulo, E[C_MODULO], y, 70, h, 1, false, FUENTE_DATO, NEGRO, 0);
-    p.caja(E[C_PERSONAS], y, 89.5, h, ROSA_FUERTE, GRILLA, FINO);
-    p.texto(mayus(s.variedades), E[C_PERSONAS], y, 89.5, h, 1, true, 6.6, NEGRO, 0);
-    p.caja(E[C_JABAS], y, 73.5, h, ROSA, GRILLA, FINO);
-    p.texto(plano(s.jabas), E[C_JABAS], y, 73.5, h, 1, false, FUENTE_DATO, NEGRO, 0);
-    p.caja(E[C_TOTAL], y, 79, h, ROSA, GRILLA, FINO);
-    p.texto('JABAS', E[C_TOTAL], y, 79, h, 1, true, 6.6, NEGRO, 0);
-    p.caja(E[C_MODULO], y, 70, h, null, NEGRO, 1.0);
+    const fondo = [s.resaltado ? ROSA_RESALTE : ROSA, ROSA, ROSA_FUERTE, ROSA];
+    [s.supervisor, s.modulo, mayus(s.variedades), num(s.jabas)].forEach((t, c) => {
+      p.caja(x[c], y, x[c + 1] - x[c], h, fondo[c], GRILLA, FINO);
+      p.texto(t, x[c], y, x[c + 1] - x[c], h, 1, c === 0 || c === 2, c === 1 || c === 3 ? FUENTE_DATO : 6.6, NEGRO, 0);
+    });
     y += h;
   }
-  const yt = y + 24;
-  p.caja(E[C_PERSONAS], yt, 89.5, 12, ROSA, GRILLA, FINO);
-  p.caja(E[C_JABAS], yt, 73.5, 12, ROSA, GRILLA, FINO);
-  p.caja(E[C_TOTAL], yt, 79, 12, ROSA, GRILLA, FINO);
-  p.texto('TOTAL', E[C_PERSONAS], yt, 89.5, 12, 1, true, 6.6, NEGRO, 0);
-  p.texto(plano(r.totalSupervisores), E[C_JABAS], yt, 73.5, 12, 1, false, 6.8, NEGRO, 0);
-  p.texto('JABAS', E[C_TOTAL], yt, 79, 12, 1, true, 6.6, NEGRO, 0);
-  return yt + 12;
+  p.caja(x[2], y, x[3] - x[2], 14, ROSA, GRILLA, FINO);
+  p.caja(x[3], y, x[4] - x[3], 14, ROSA, GRILLA, FINO);
+  p.texto('TOTAL', x[2], y, x[3] - x[2], 14, 1, true, 7.2, NEGRO, 0);
+  p.texto(num(r.totalSupervisores), x[3], y, x[4] - x[3], 14, 1, true, 7.2, NEGRO, 0);
+  return y + 14;
 }
 
 // =====================================================================

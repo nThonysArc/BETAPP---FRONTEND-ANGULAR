@@ -10,11 +10,11 @@ import { IngresoMateriaPrimaService } from '../services/ingreso-materia-prima.se
 import { MaquinaService } from '../services/maquina.service';
 import { ProcesoDiarioService } from '../services/proceso-diario.service';
 import { ProductoService } from '../services/producto.service';
-import { sufijoSede } from '../utils/sede.util';
 import { respuestaAvanceLocal } from './avance-vivo-local';
 import { Imagen, cargarImagen, renderizarReportePng } from './reporte-canvas';
 import { ReporteDatos, construirDatosReporte } from './reporte-datos';
-import { HoraVid, ResultadoVid, calcularVid, numerarHorasVid, validarVid } from './vid-calculo';
+import { HoraVid, PLANTA_UNICA, PlantaVid, ResultadoVid, calcularVid, numerarHorasVid, validarVid } from './vid-calculo';
+import { Arrastre } from '../models/proceso-diario.model';
 import { renderizarReporteVidPng } from './vid-canvas';
 
 export interface ReporteLocal {
@@ -36,8 +36,20 @@ export function slugProducto(nombre: string): string {
   return nombre.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 }
 
+/** Planta de cada modulo; las maquinas guardadas antes de existir las plantas no la traen. */
+export function plantasPorMaquina(maquinas: Maquina[]): Map<number, PlantaVid> {
+  return new Map(maquinas.filter((m) => m.plantaId != null).map((m) => [m.id, {
+    id: m.plantaId!, nombre: m.plantaNombre ?? '', orden: m.plantaOrden ?? 0, principal: m.plantaPrincipal ?? true
+  }]));
+}
+
 /** Corte guardado -> hora de Vid (espejo de AvanceVidService.mapearHora): un modulo por detalle. */
-export function horaVidDeCorte(c: Corte, supervisorPorMaquina: Map<number, string | null>): HoraVid {
+export function horaVidDeCorte(
+  c: Corte,
+  supervisorPorMaquina: Map<number, string | null>,
+  plantaPorMaquina: Map<number, PlantaVid> = new Map(),
+  plantaPorDefecto: PlantaVid = PLANTA_UNICA
+): HoraVid {
   const porMaquina = new Map((c.supervisores ?? []).map((s) => [s.maquinaId, s]));
   const detalles = c.detalles
     .map((d, i) => ({ d, i }))
@@ -60,7 +72,8 @@ export function horaVidDeCorte(c: Corte, supervisorPorMaquina: Map<number, strin
         // Con fila de supervisor del corte manda esa (aunque venga vacia); sin fila, el de la maquina.
         supervisor: cm ? cm.supervisorNombre : supervisorPorMaquina.get(d.maquinaId) ?? null,
         observacion: cm ? cm.observacion : null,
-        almuerzo: !!cm?.almuerzo
+        almuerzo: !!cm?.almuerzo,
+        planta: plantaPorMaquina.get(d.maquinaId) ?? plantaPorDefecto
       };
     })
   };
@@ -90,10 +103,13 @@ export class ReporteLocalService {
             forkJoin({
               ingresos: this.ingresos.listar(procesoId),
               lista: this.cortes.listar(procesoId),
-              maquinas: this.maquinas.listarPorCampana(proceso.campanaId).pipe(catchError(() => of([] as Maquina[]))),
+              // Con las inactivas: un modulo dado de baja durante el dia conserva su planta y supervisor.
+              maquinas: this.maquinas.listarPorCampana(proceso.campanaId, true).pipe(
+                catchError(() => this.maquinas.listarPorCampana(proceso.campanaId)),
+                catchError(() => of([] as Maquina[]))),
               productos: this.productos.listar().pipe(catchError(() => of([]))),
               arrastre: this.procesos.arrastre(procesoId).pipe(
-                catchError(() => of({ ingresoAnteriorJabas: 0, acumuladoAnteriorJabas: 0 })))
+                catchError(() => of<Arrastre>({ ingresoAnteriorJabas: 0, acumuladoAnteriorJabas: 0 })))
             }).pipe(
               map(({ ingresos, lista, maquinas, productos, arrastre }) => {
                 const plantilla = productos.find((p) => p.id === campana.productoId)?.plantillaReporte
@@ -107,8 +123,10 @@ export class ReporteLocalService {
                     lista.map((c) => `${c.pesoTotalEfectivo}/${c.jabasTotalEfectivo}`).join(',')
                 };
                 if (plantilla === 'VID') {
+                  const plantas = plantasPorMaquina(maquinas);
+                  const principal = [...plantas.values()].find((p) => p.principal) ?? PLANTA_UNICA;
                   const horas = numerarHorasVid([...cortes].sort((a, b) => a.numeroCorte - b.numeroCorte)
-                    .map((c) => horaVidDeCorte(c, supervisorPorMaquina)));
+                    .map((c) => horaVidDeCorte(c, supervisorPorMaquina, plantas, principal)));
                   const resultado = calcularVid(horas, {
                     fechaProceso: proceso.fecha,
                     ingresoDia: ingresos.reduce((a, i) => a + (Number(i.jabas) || 0), 0),
@@ -116,7 +134,10 @@ export class ReporteLocalService {
                     acumuladoAnterior: Number(arrastre.acumuladoAnteriorJabas) || 0,
                     proyeccion: proceso.proyeccionJabas ?? null,
                     stockAnterior: proceso.stockAnteriorJabas ?? null,
-                    stockAnteriorFecha: proceso.stockAnteriorFecha ?? null
+                    stockAnteriorFecha: proceso.stockAnteriorFecha ?? null,
+                    ingresosDia: ingresos.map((i) => ({ fecha: i.fechaCosecha ?? proceso.fecha, jabas: Number(i.jabas) || 0 })),
+                    ingresosAnteriores: arrastre.ingresosAnteriores?.map(
+                      (l) => ({ fecha: l.fechaCosecha, jabas: Number(l.jabas) || 0 })) ?? null
                   });
                   return { ...base, datos: null, vid: { horas, resultado, advertencias: validarVid(horas, resultado) } };
                 }
@@ -148,7 +169,7 @@ export class ReporteLocalService {
             this.foto(slug, '')
           ]);
           return renderizarReporteVidPng({
-            titulo: 'AVANCE POR HORA DE SELECCIÓN ' + r.producto.toLocaleUpperCase('en-US') + (r.anio != null ? ' ' + r.anio : '') + sufijoSede(r.sede),
+            titulo: 'AVANCE POR HORA DE SELECCIÓN ' + r.producto.toLocaleUpperCase('en-US') + (r.anio != null ? ' ' + r.anio : ''),
             fechaProceso: r.fecha, resultado: r.vid.resultado, logo, fotoIzquierda: izq ?? der, fotoDerecha: der
           });
         }

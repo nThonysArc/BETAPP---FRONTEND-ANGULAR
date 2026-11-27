@@ -5,6 +5,21 @@
  */
 import { Advertencia } from '../models/advertencia.model';
 
+/** Planta de proceso de un modulo. La principal es la de la sede; las demas se resaltan en el resumen. */
+export interface PlantaVid {
+  id: number | null;
+  nombre: string;
+  orden: number;
+  principal: boolean;
+}
+
+export const PLANTA_UNICA: PlantaVid = { id: null, nombre: '', orden: 0, principal: true };
+
+export interface LoteVid {
+  fecha: string; // 'YYYY-MM-DD'
+  jabas: number;
+}
+
 export interface ModuloHora {
   maquinaId: number | null;
   modulo: string;
@@ -14,6 +29,8 @@ export interface ModuloHora {
   supervisor: string | null;
   observacion: string | null;
   almuerzo: boolean;
+  /** Sin planta = sede de una sola planta. */
+  planta?: PlantaVid;
 }
 
 export interface HoraVid {
@@ -35,6 +52,10 @@ export interface ContextoVid {
   /** Stock digitado a mano que quedo de un dia previo; null = se deduce del historial. */
   stockAnterior?: number | null;
   stockAnteriorFecha?: string | null;
+  /** El ingreso de este proceso por fecha de cosecha; sin dato = todo es del dia. */
+  ingresosDia?: LoteVid[] | null;
+  /** El ingreso anterior por fecha de cosecha; sin dato = sin detalle. */
+  ingresosAnteriores?: LoteVid[] | null;
 }
 
 export interface FilaModuloVid {
@@ -46,6 +67,13 @@ export interface FilaModuloVid {
   almuerzo: boolean;
 }
 
+/** Una celda de "TOTAL JABAS POR HORA": abarca `filas` filas del bloque desde `primeraFila`. */
+export interface SubtotalVid {
+  primeraFila: number;
+  filas: number;
+  total: number;
+}
+
 export interface BloqueHoraVid {
   numero: number;
   inicio: string;
@@ -53,11 +81,14 @@ export interface BloqueHoraVid {
   totalHora: number;
   acumulado: number;
   filas: FilaModuloVid[];
+  subtotales: SubtotalVid[];
 }
 
-export interface ProcesadoDiaVid {
+/** Una fila de la tabla de ingresos: lo disponible de una fecha de cosecha al iniciar el dia y su estado. */
+export interface LoteIngresoVid {
   fecha: string;
   jabas: number;
+  estatus: 'PROCESADO' | 'STOCK';
 }
 
 export interface ResumenSupervisorVid {
@@ -65,6 +96,8 @@ export interface ResumenSupervisorVid {
   modulo: string;
   variedades: string;
   jabas: number;
+  /** El modulo es de una planta distinta de la principal. */
+  resaltado: boolean;
 }
 
 export interface ResultadoVid {
@@ -80,7 +113,9 @@ export interface ResultadoVid {
   acumuladoAnterior: number;
   totalAcumulado: number;
   stock: number;
-  porDia: ProcesadoDiaVid[];
+  ingresos: LoteIngresoVid[];
+  /** Lo procesado en dias previos por encima de lo ingresado (0 normalmente). */
+  deficitAnterior: number;
   supervisores: ResumenSupervisorVid[];
   totalSupervisores: number;
 }
@@ -108,6 +143,79 @@ export function totalHora(h: HoraVid): number {
   return h.totalAjustado != null ? h.totalAjustado : totalCalculado(h);
 }
 
+const plantaDe = (m: ModuloHora): PlantaVid => m.planta ?? PLANTA_UNICA;
+
+/** Los modulos quedan agrupados por planta, sin alterar su orden dentro de cada una (como HoraVid en Java). */
+function agruparPorPlanta(h: HoraVid): HoraVid {
+  const modulos = [...h.modulos].sort((a, b) =>
+    plantaDe(a).orden - plantaDe(b).orden || (plantaDe(a).id ?? 0) - (plantaDe(b).id ?? 0));
+  return { ...h, modulos };
+}
+
+/**
+ * Una celda por planta. Si el total de la hora se ajusto a mano y no coincide con la suma, no se sabe como
+ * repartir la diferencia: queda una sola celda con el total ajustado.
+ */
+function subtotales(h: HoraVid): SubtotalVid[] {
+  const mods = h.modulos;
+  const unica = [{ primeraFila: 0, filas: mods.length, total: totalHora(h) }];
+  const ajustado = h.totalAjustado != null && h.totalAjustado !== totalCalculado(h);
+  if (ajustado || mods.length === 0) return unica;
+  const out: SubtotalVid[] = [];
+  let desde = 0;
+  let suma = 0;
+  mods.forEach((m, i) => {
+    suma += nz(m.jabas);
+    if (i === mods.length - 1 || plantaDe(m).id !== plantaDe(mods[i + 1]).id) {
+      out.push({ primeraFila: desde, filas: i - desde + 1, total: suma });
+      desde = i + 1;
+      suma = 0;
+    }
+  });
+  return out.length === 1 ? unica : out;
+}
+
+const porFecha = (a: [string, number], b: [string, number]): number => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+
+function diaPrevio(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Tabla de ingresos: que habia disponible por fecha de cosecha al iniciar el dia (stock previo mas lo que
+ * ingreso) y su estado, consumiendo primero la fruta mas antigua.
+ */
+function estatusIngresos(ctx: ContextoVid, stockPrevio: number, porConsumir: number): LoteIngresoVid[] {
+  const disponibles = new Map<string, number>();
+  const sumar = (fecha: string, jabas: number) => disponibles.set(fecha, (disponibles.get(fecha) ?? 0) + jabas);
+  if (stockPrevio > 0) {
+    const ayer = diaPrevio(ctx.fechaProceso);
+    if (ctx.stockAnterior != null) {
+      sumar(ctx.stockAnteriorFecha ?? ayer, stockPrevio);
+    } else if (ctx.ingresosAnteriores?.length) {
+      let consumido = ctx.acumuladoAnterior;
+      for (const l of [...ctx.ingresosAnteriores].sort((a, b) => porFecha([a.fecha, 0], [b.fecha, 0]))) {
+        const usa = Math.min(consumido, l.jabas);
+        consumido -= usa;
+        if (l.jabas - usa > 0) sumar(l.fecha, l.jabas - usa);
+      }
+    } else {
+      sumar(ayer, stockPrevio);
+    }
+  }
+  for (const l of ctx.ingresosDia ?? [{ fecha: ctx.fechaProceso, jabas: ctx.ingresoDia }]) {
+    if (l.jabas > 0) sumar(l.fecha, l.jabas);
+  }
+  let pendiente = porConsumir;
+  return [...disponibles.entries()].sort(porFecha).map(([fecha, jabas]) => {
+    const usa = Math.min(Math.max(pendiente, 0), jabas);
+    pendiente -= usa;
+    return { fecha, jabas, estatus: usa >= jabas ? 'PROCESADO' as const : 'STOCK' as const };
+  });
+}
+
 /** Todos los modulos de un bloque ya calculado salieron a almorzar: se dibuja la barra "ALMUERZO DEL PERSONAL". */
 export function bloqueTodoAlmuerzo(b: BloqueHoraVid): boolean {
   return b.filas.length > 0 && b.filas.every((f) => f.almuerzo);
@@ -132,7 +240,8 @@ export function rendimiento(jabas: number, personas: number): number | null {
   return Math.floor(Math.abs(jabas) / personas + 0.5) * Math.sign(jabas || 1);
 }
 
-export function calcularVid(horas: HoraVid[], ctx: ContextoVid): ResultadoVid {
+export function calcularVid(entrada: HoraVid[], ctx: ContextoVid): ResultadoVid {
+  const horas = entrada.map(agruparPorPlanta);
   const bloques: BloqueHoraVid[] = [];
   let acumulado = 0;
   for (const h of horas) {
@@ -143,6 +252,7 @@ export function calcularVid(horas: HoraVid[], ctx: ContextoVid): ResultadoVid {
       fin: h.fin,
       totalHora: totalHora(h),
       acumulado,
+      subtotales: subtotales(h),
       filas: h.modulos.map((m) => ({
         modulo: m.modulo, personas: m.personas, jabas: nz(m.jabas),
         rendimiento: rendimiento(nz(m.jabas), m.personas), observacion: m.observacion, almuerzo: m.almuerzo
@@ -151,24 +261,17 @@ export function calcularVid(horas: HoraVid[], ctx: ContextoVid): ResultadoVid {
   }
   const procesado = acumulado;
 
-  // Procesado por dia de cosecha (ordenado por fecha, como TreeMap).
-  const dias = new Map<string, number>();
-  for (const h of horas) {
-    const dia = h.fechaCosecha ?? ctx.fechaProceso;
-    dias.set(dia, (dias.get(dia) ?? 0) + totalCalculado(h));
-  }
-  const porDia = [...dias.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .map(([fecha, jabas]) => ({ fecha, jabas }));
-
   // Resumen por supervisor + modulo (todos los modulos que aparecen).
   const jabasSup = new Map<string, number>();
   const variedadesSup = new Map<string, Set<string>>();
   const nombres = new Map<string, [string, string]>();
+  const plantas = new Map<string, PlantaVid>();
   for (const h of horas) {
     for (const m of h.modulos) {
       const sup = blanco(m.supervisor) ? SIN_SUPERVISOR : m.supervisor!.trim();
       const clave = `${sup}\u0000${m.modulo}`;
       if (!nombres.has(clave)) nombres.set(clave, [sup, m.modulo]);
+      if (!plantas.has(clave)) plantas.set(clave, plantaDe(m));
       jabasSup.set(clave, (jabasSup.get(clave) ?? 0) + nz(m.jabas));
       let vars = variedadesSup.get(clave);
       if (!vars) variedadesSup.set(clave, (vars = new Set()));
@@ -177,9 +280,11 @@ export function calcularVid(horas: HoraVid[], ctx: ContextoVid): ResultadoVid {
   }
   const supervisores: ResumenSupervisorVid[] = [];
   let totalSup = 0;
-  for (const [clave, jabas] of jabasSup) {
+  // Primero la planta principal, luego las demas; dentro de cada una, en orden de aparicion.
+  for (const [clave, jabas] of [...jabasSup].sort((a, b) => plantas.get(a[0])!.orden - plantas.get(b[0])!.orden)) {
     const [sup, modulo] = nombres.get(clave)!;
-    supervisores.push({ supervisor: sup, modulo, variedades: [...variedadesSup.get(clave)!].join('/'), jabas });
+    supervisores.push({ supervisor: sup, modulo, variedades: [...variedadesSup.get(clave)!].join('/'), jabas,
+      resaltado: !plantas.get(clave)!.principal });
     totalSup += jabas;
   }
 
@@ -187,6 +292,7 @@ export function calcularVid(horas: HoraVid[], ctx: ContextoVid): ResultadoVid {
   // El stock digitado a mano manda; si no hay, se deduce del historial (ingresado - procesado en dias previos).
   const stockAnterior = ctx.stockAnterior != null ? ctx.stockAnterior : ctx.ingresoAnterior - ctx.acumuladoAnterior;
   const stock = stockAnterior + ctx.ingresoDia - procesado;
+  const deficitAnterior = Math.max(-stockAnterior, 0);
   return {
     bloques,
     proyeccion: ctx.proyeccion != null ? ctx.proyeccion : ctx.ingresoDia,
@@ -197,7 +303,8 @@ export function calcularVid(horas: HoraVid[], ctx: ContextoVid): ResultadoVid {
     acumuladoAnterior: ctx.acumuladoAnterior,
     totalAcumulado,
     stock,
-    porDia,
+    ingresos: estatusIngresos(ctx, stockAnterior, procesado + deficitAnterior),
+    deficitAnterior,
     supervisores,
     totalSupervisores: totalSup
   };
@@ -218,7 +325,8 @@ const hm = (t: string): string => {
 };
 const declaraMinutos = (obs: string | null): boolean => obs != null && MINUTOS.test(obs);
 
-export function validarVid(horas: HoraVid[], r: ResultadoVid): Advertencia[] {
+export function validarVid(entrada: HoraVid[], r: ResultadoVid): Advertencia[] {
+  const horas = entrada.map(agruparPorPlanta);
   const out: Advertencia[] = [];
   let previa: HoraVid | null = null;
   let modAnterior = new Map<number, ModuloHora>();
@@ -278,13 +386,6 @@ export function validarVid(horas: HoraVid[], r: ResultadoVid): Advertencia[] {
     previa = h;
   }
 
-  const totalPorDia = r.porDia.reduce((a, d) => a + d.jabas, 0);
-  if (totalPorDia !== r.procesadoDia) {
-    out.push({
-      hora: null, modulo: null, codigo: 'DIA_DESCUADRADO',
-      mensaje: `El procesado por dia suma ${totalPorDia} pero el total por horas es ${r.procesadoDia}.`
-    });
-  }
   if (r.totalSupervisores !== r.procesadoDia) {
     out.push({
       hora: null, modulo: null, codigo: 'SUPERVISOR_DESCUADRADO',

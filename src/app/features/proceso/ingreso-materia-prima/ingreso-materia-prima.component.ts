@@ -68,7 +68,7 @@ export class IngresoMateriaPrimaComponent {
   readonly cargando = signal(true);
   readonly guardando = signal(false);
   private readonly columnasConKilos = ['variedad', 'jabas', 'kilos', 'pesoPromedio', 'actualizadoEn'];
-  private readonly columnasSoloJabas = ['variedad', 'jabas', 'actualizadoEn'];
+  private readonly columnasSoloJabas = ['variedad', 'cosecha', 'jabas', 'actualizadoEn'];
 
   private campanaId: number | null = null;
 
@@ -86,7 +86,7 @@ export class IngresoMateriaPrimaComponent {
   /** Filas detectadas al pegar desde Excel, pendientes de confirmar (varias variedades a la vez). */
   readonly pegado = signal<FilaPegada[]>([]);
   private readonly columnasPegadoConKilos = ['variedad', 'jabas', 'kilos', 'promedio'];
-  private readonly columnasPegadoSoloJabas = ['variedad', 'jabas'];
+  private readonly columnasPegadoSoloJabas = ['variedad', 'cosecha', 'jabas'];
 
   /** En Vid el avance se maneja por jabas: no se piden ni se muestran los kilos. */
   get columnas(): string[] {
@@ -102,6 +102,27 @@ export class IngresoMateriaPrimaComponent {
     jabas: [null as number | null, [Validators.required, Validators.min(0)]],
     kilos: [null as number | null, [Validators.required, Validators.min(0)]]
   });
+
+  /** Vid: fecha de cosecha del ingreso que se digita (por defecto, la del proceso). */
+  readonly fechaCosecha = new FormControl<Date | null>(null, [Validators.required]);
+  readonly fechaMaximaCosecha = signal<Date | null>(null);
+
+  /** La fecha de cosecha elegida ('' si falta, no es valida o es posterior al proceso). */
+  private cosechaIso(): string {
+    const f = this.fechaCosecha.value;
+    if (!f || Number.isNaN(f.getTime())) return '';
+    const iso = toIsoDateString(f);
+    return this.fechaProceso && iso > this.fechaProceso ? '' : iso;
+  }
+
+  /** Fecha que le toca a una fila pegada: la que traia o la elegida en el formulario. */
+  cosechaDe(f: FilaPegada): string {
+    return f.fechaCosecha ?? this.cosechaIso();
+  }
+
+  private avisarCosechaInvalida(): void {
+    this.snackBar.open('Revisa la fecha de cosecha: no puede ser posterior a la del proceso', 'Cerrar', { duration: 4000 });
+  }
 
   get totalJabas(): number {
     return this.ingresos().reduce((t, i) => t + Number(i.jabas || 0), 0);
@@ -133,6 +154,10 @@ export class IngresoMateriaPrimaComponent {
         this.proyeccionGuardada.set(proceso.proyeccionJabas ?? null);
         this.proyeccion.setValue(proceso.proyeccionJabas ?? null);
         this.fechaProceso = proceso.fecha;
+        if (proceso.fecha) {
+          this.fechaCosecha.setValue(fromIsoDateString(proceso.fecha));
+          this.fechaMaximaCosecha.set(fromIsoDateString(proceso.fecha));
+        }
         this.stockAnteriorGuardado.set(this.stockDe(proceso));
         this.aplicarStockAlFormulario(proceso);
         this.campanaService.obtener(proceso.campanaId).subscribe({
@@ -271,7 +296,8 @@ export class IngresoMateriaPrimaComponent {
     const filas = parsearPegado(
       texto,
       this.variedadesDisponibles().map((v) => ({ id: v.id, nombre: v.nombre })),
-      this.esVid()
+      this.esVid(),
+      this.esVid() ? this.fechaProceso : ''
     );
     if (filas.length === 0) {
       this.snackBar.open('No se encontraron jabas' + (this.esVid() ? '' : ' y kilos') + ' en lo pegado', 'Cerrar', { duration: 4000 });
@@ -285,6 +311,7 @@ export class IngresoMateriaPrimaComponent {
         jabas: f.jabas,
         kilos: f.kilos
       });
+      if (f.fechaCosecha) this.fechaCosecha.setValue(fromIsoDateString(f.fechaCosecha));
       this.pegado.set([]);
       this.snackBar.open('Datos pegados: revisa y pulsa Guardar', 'Cerrar', { duration: 3000 });
       return;
@@ -320,13 +347,21 @@ export class IngresoMateriaPrimaComponent {
 
   guardarPegado(): void {
     if (!this.pegadoListo) return;
+    if (this.esVid() && this.pegado().some((f) => {
+      const c = this.cosechaDe(f);
+      return !c || c > this.fechaProceso;
+    })) {
+      this.avisarCosechaInvalida();
+      return;
+    }
     this.guardando.set(true);
     forkJoin(
       this.pegado().map((f) =>
         this.ingresoService.actualizar(this.procesoDiarioId, {
           variedadId: f.variedadId!,
           jabas: f.jabas,
-          kilos: f.kilos
+          kilos: f.kilos,
+          ...(this.esVid() ? { fechaCosecha: this.cosechaDe(f) } : {})
         })
       )
     ).subscribe({
@@ -349,11 +384,18 @@ export class IngresoMateriaPrimaComponent {
       jabas: ingreso.jabas,
       kilos: this.esVid() ? null : ingreso.kilos
     });
+    if (ingreso.fechaCosecha) this.fechaCosecha.setValue(fromIsoDateString(ingreso.fechaCosecha));
   }
 
   guardar(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      return;
+    }
+
+    const cosecha = this.esVid() ? this.cosechaIso() : '';
+    if (this.esVid() && !cosecha) {
+      this.avisarCosechaInvalida();
       return;
     }
 
@@ -364,7 +406,8 @@ export class IngresoMateriaPrimaComponent {
       .actualizar(this.procesoDiarioId, {
         variedadId: raw.variedadId!,
         jabas: Number(raw.jabas),
-        kilos: this.esVid() ? 0 : raw.kilos!
+        kilos: this.esVid() ? 0 : raw.kilos!,
+        ...(cosecha ? { fechaCosecha: cosecha } : {})
       })
       .subscribe({
         next: () => {

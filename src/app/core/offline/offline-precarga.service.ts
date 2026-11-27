@@ -60,7 +60,9 @@ export class OfflinePrecargaService {
               plantilla: ok(this.cortes.obtenerPlantillaSiguiente(procesoId)),
               arrastre: ok(this.procesos.arrastre(procesoId)),
               lista: ok(this.cortes.listar(procesoId)),
-              maquinas: ok(this.maquinas.listarPorCampana(proceso.campanaId))
+              maquinas: ok(this.maquinas.listarPorCampana(proceso.campanaId)),
+              // El reporte sin conexion tambien necesita los modulos dados de baja (planta y supervisor).
+              todasLasMaquinas: ok(this.maquinas.listarPorCampana(proceso.campanaId, true))
             })
           )
         )

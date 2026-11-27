@@ -78,7 +78,7 @@
       <mat-card-title>Actualizar acumulado</mat-card-title>
       <mat-card-subtitle>
         Total acumulado reportado por Recepción (no un incremento).
-        @if (esVid()) { Es el ingreso de hoy; el stock de días previos va en su propia sección. }
+        @if (esVid()) { Es el acumulado que ingresó hoy de esa variedad y fecha de cosecha; el stock de días previos va en su propia sección. }
       </mat-card-subtitle>
     </mat-card-header>
 
@@ -95,6 +95,21 @@
             <mat-error>Selecciona una variedad</mat-error>
           }
         </mat-form-field>
+
+        @if (esVid()) {
+          <mat-form-field appearance="outline">
+            <mat-label>Fecha de cosecha</mat-label>
+            <input matInput [matDatepicker]="pickerCosecha" [min]="fechaMinima" [max]="fechaMaximaCosecha()"
+                   [formControl]="fechaCosecha" placeholder="dd/mm/aaaa" />
+            <mat-datepicker-toggle matSuffix [for]="pickerCosecha" />
+            <mat-datepicker #pickerCosecha />
+            @if (fechaCosecha.hasError('matDatepickerMax')) {
+              <mat-error>No puede ser posterior a la fecha del proceso</mat-error>
+            } @else if (fechaCosecha.invalid) {
+              <mat-error>Escribe la fecha como dd/mm/aaaa</mat-error>
+            }
+          </mat-form-field>
+        }
 
         <mat-form-field appearance="outline">
           <mat-label>Jabas acumuladas</mat-label>
@@ -144,7 +159,7 @@
     <mat-card-header>
       <mat-card-title>Pegar desde Excel</mat-card-title>
       <mat-card-subtitle>
-        @if (esVid()) { Copia Variedad y Jabas del Excel y pega (Ctrl+V). } @else { Copia Variedad, Jabas y Kilos del Excel y pega (Ctrl+V). }
+        @if (esVid()) { Copia Variedad y Jabas del Excel y pega (Ctrl+V). Si no incluyes la fecha de cosecha, se usa la elegida arriba. } @else { Copia Variedad, Jabas y Kilos del Excel y pega (Ctrl+V). }
       </mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
@@ -169,6 +184,10 @@
                 </mat-select>
               }
             </td>
+          </ng-container>
+          <ng-container matColumnDef="cosecha">
+            <th mat-header-cell *matHeaderCellDef>Cosecha</th>
+            <td mat-cell *matCellDef="let f" data-label="Cosecha">{{ cosechaDe(f) | date: 'dd/MM/yyyy' }}</td>
           </ng-container>
           <ng-container matColumnDef="jabas">
             <th mat-header-cell *matHeaderCellDef>Jabas</th>
@@ -210,6 +229,11 @@
       <ng-container matColumnDef="variedad">
         <th mat-header-cell *matHeaderCellDef>Variedad</th>
         <td mat-cell *matCellDef="let i" data-label="Variedad" data-titulo>{{ i.variedadNombre }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="cosecha">
+        <th mat-header-cell *matHeaderCellDef>Cosecha</th>
+        <td mat-cell *matCellDef="let i" data-label="Cosecha">{{ i.fechaCosecha | date: 'dd/MM/yyyy' }}</td>
       </ng-container>
 
       <ng-container matColumnDef="jabas">

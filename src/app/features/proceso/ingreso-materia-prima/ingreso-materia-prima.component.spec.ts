@@ -214,13 +214,26 @@ describe('IngresoMateriaPrimaComponent (Vid: stock anterior y sin kilos)', () =>
     c.form.patchValue({ variedadId: 1, jabas: 1200 });
     expect(c.form.valid).toBeTrue();
     c.guardar();
-    expect(actualizar).toHaveBeenCalledWith(5, { variedadId: 1, jabas: 1200, kilos: 0 });
+    expect(actualizar).toHaveBeenCalledWith(5, { variedadId: 1, jabas: 1200, kilos: 0, fechaCosecha: '2026-11-04' });
   });
 
   it('en Vid se puede pegar solo variedad y jabas', () => {
     const c = crear('VID').componentInstance;
     c.procesarPegado('Sweet Globe\t1,200');
     expect(c.form.getRawValue()).toEqual({ variedadId: 1, jabas: 1200, kilos: 0 });
+  });
+
+  it('en Vid pegar con fechas separa cada fecha de cosecha y rechaza una posterior al proceso', () => {
+    const c = crear('VID').componentInstance;
+    c.procesarPegado('03/11\tSweet Globe\t100\nSweet Globe\t50');
+    expect(c.pegado().map((f) => c.cosechaDe(f))).toEqual(['2026-11-03', '2026-11-04']);
+    c.guardarPegado();
+    expect(actualizar).toHaveBeenCalledTimes(2);
+    actualizar.calls.reset();
+    c.fechaCosecha.setValue(fromIsoDateString('2026-11-05'));
+    c.form.patchValue({ variedadId: 1, jabas: 10 });
+    c.guardar();
+    expect(actualizar).not.toHaveBeenCalled();
   });
 
   it('en Arandano siguen los kilos y no aparece el stock anterior', () => {

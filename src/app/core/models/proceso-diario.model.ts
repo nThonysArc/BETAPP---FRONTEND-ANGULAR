@@ -20,3 +20,11 @@ export interface ProcesoDiarioRequest {
   campanaId: number;
   fecha: string;
 }
+
+/** Jabas de dias previos de la campana (las usa el reporte de Vid). */
+export interface Arrastre {
+  ingresoAnteriorJabas: number;
+  acumuladoAnteriorJabas: number;
+  /** El ingreso anterior por fecha de cosecha (no viene en datos guardados por versiones previas). */
+  ingresosAnteriores?: { fechaCosecha: string; jabas: number }[];
+}

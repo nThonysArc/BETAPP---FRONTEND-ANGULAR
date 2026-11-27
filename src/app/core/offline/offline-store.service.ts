@@ -299,17 +299,20 @@ export class OfflineStore {
   ): Promise<IngresoMateriaPrima> {
     const nombres = await this.resolutor();
     const lista = (await this.cacheGet<IngresoMateriaPrima[]>(claveMateria(procesoId))) ?? [];
-    const existente = lista.find((i) => i.variedadId === request.variedadId);
+    // Un ingreso se identifica por variedad y fecha de cosecha (las copias antiguas no traen fecha).
+    const existente = lista.find((i) => i.variedadId === request.variedadId &&
+      (!request.fechaCosecha || !i.fechaCosecha || i.fechaCosecha === request.fechaCosecha));
     const ingreso = construirIngresoLocal(existente, request, nombres);
     await this.cachePut(
       claveMateria(procesoId),
-      existente ? lista.map((i) => (i.variedadId === request.variedadId ? ingreso : i)) : [...lista, ingreso]
+      existente ? lista.map((i) => (i === existente ? ingreso : i)) : [...lista, ingreso]
     );
 
     const pendientes = await offlineDb.todos<EscrituraPendiente>('outbox');
     const previa = pendientes.find(
       (p) => p.tipo === 'MATERIA_PRIMA' && p.procesoId === procesoId &&
-        (p.cuerpo as IngresoMateriaPrimaRequest).variedadId === request.variedadId
+        (p.cuerpo as IngresoMateriaPrimaRequest).variedadId === request.variedadId &&
+        (p.cuerpo as IngresoMateriaPrimaRequest).fechaCosecha === request.fechaCosecha
     );
     await this.agregarACola({
       ...(previa ?? {

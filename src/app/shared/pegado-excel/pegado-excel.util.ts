@@ -17,6 +17,36 @@ export interface FilaPegada {
   variedadId: number | null;
   jabas: number;
   kilos: number;
+  /** Solo Vid: fecha de cosecha ('YYYY-MM-DD') si la fila la traia. */
+  fechaCosecha?: string;
+}
+
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/**
+ * "25/11/2026", "25/11", "25-nov" o "2026-11-25" -> "2026-11-25". Sin anio se toma el de `referencia`
+ * (el anterior si quedaria despues de ella). null si la celda no es una fecha.
+ */
+export function parsearFecha(celda: string, referencia: string): string | null {
+  const t = celda.trim().toLowerCase();
+  let anio: number | null = null;
+  let mes: number;
+  let dia: number;
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (m) {
+    [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  } else if ((m = /^(\d{1,2})[/-](\d{1,2}|[a-z]{3,})\.?(?:[/-](\d{2}|\d{4}))?$/.exec(t))) {
+    dia = Number(m[1]);
+    mes = /^\d/.test(m[2]) ? Number(m[2]) : MESES.indexOf(m[2].slice(0, 3)) + 1;
+    if (m[3]) anio = Number(m[3].length === 2 ? '20' + m[3] : m[3]);
+  } else {
+    return null;
+  }
+  const armar = (a: number) => `${a}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+  let iso = armar(anio ?? Number(referencia.slice(0, 4)));
+  if (anio === null && iso > referencia) iso = armar(Number(referencia.slice(0, 4)) - 1);
+  const d = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso ? iso : null;
 }
 
 /** Minusculas, sin tildes ni espacios sobrantes: "  Sekoya   Pop " -> "sekoya pop". */
@@ -84,14 +114,22 @@ export function pareceTabla(texto: string): boolean {
  * jabas y el segundo los kilos (con soloJabas, Vid, solo las jabas y kilos = 0) (un tercero, p. ej. el promedio, se ignora). Encabezados y lineas vacias
  * se descartan. Si una variedad aparece varias veces se SUMA (el sistema guarda el acumulado por variedad).
  */
-export function parsearPegado(texto: string, variedades: VariedadRef[], soloJabas = false): FilaPegada[] {
+export function parsearPegado(
+  texto: string, variedades: VariedadRef[], soloJabas = false, fechaReferencia = ''
+): FilaPegada[] {
   const filas: FilaPegada[] = [];
   for (const linea of texto.replace(/\r/g, '').split('\n')) {
     if (!linea.trim()) continue;
     const celdas = separarCeldas(linea).map((c) => c.trim()).filter((c) => c !== '');
     const numeros: number[] = [];
     let variedadTexto: string | null = null;
+    let fecha: string | null = null;
     for (const c of celdas) {
+      const f = fechaReferencia ? parsearFecha(c, fechaReferencia) : null;
+      if (f !== null) {
+        fecha ??= f;
+        continue;
+      }
       const n = parsearNumero(c);
       if (n !== null) numeros.push(n);
       else if (variedadTexto === null && /[\p{L}]/u.test(c) && !/\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/.test(c)) variedadTexto = c;
@@ -102,14 +140,15 @@ export function parsearPegado(texto: string, variedades: VariedadRef[], soloJaba
       variedadTexto,
       variedadId: variedadTexto ? buscarVariedad(variedadTexto, variedades) : null,
       jabas: numeros[0],
-      kilos: soloJabas ? 0 : numeros[1]
+      kilos: soloJabas ? 0 : numeros[1],
+      ...(fecha ? { fechaCosecha: fecha } : {})
     });
   }
 
-  // Misma variedad repetida -> se suman.
+  // Misma variedad (y fecha de cosecha) repetida -> se suman.
   const unicas: FilaPegada[] = [];
   for (const f of filas) {
-    const previa = f.variedadId !== null ? unicas.find((u) => u.variedadId === f.variedadId) : undefined;
+    const previa = f.variedadId !== null ? unicas.find((u) => u.variedadId === f.variedadId && u.fechaCosecha === f.fechaCosecha) : undefined;
     if (previa) {
       previa.jabas += f.jabas;
       previa.kilos += f.kilos;

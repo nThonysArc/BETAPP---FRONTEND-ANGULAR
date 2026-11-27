@@ -14,10 +14,11 @@ import { Observable } from 'rxjs';
 
 import { Sede } from '../../../core/models/sede.model';
 import { SedeService } from '../../../core/services/sede.service';
+import { PlantasDialogComponent } from './plantas-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
 import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading-spinner.component';
 
-/** Catalogo de sedes/plantas (solo super admin). El mismo campo sirve para crear y para renombrar. */
+/** Catalogo de sedes y sus plantas (solo super admin). El mismo campo sirve para crear y para renombrar. */
 @Component({
   selector: 'app-sede-list',
   standalone: true,
@@ -37,7 +38,7 @@ import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading
   template: `
     <mat-toolbar color="primary">
       <button mat-icon-button (click)="volver()" aria-label="Volver"><mat-icon>arrow_back</mat-icon></button>
-      <span>Sedes / plantas</span>
+      <span>Sedes y plantas</span>
     </mat-toolbar>
 
     <div class="contenido">
@@ -71,6 +72,7 @@ import { LoadingSpinnerComponent } from '../../../shared/loading-spinner/loading
           <ng-container matColumnDef="acciones">
             <th mat-header-cell *matHeaderCellDef>Acciones</th>
             <td mat-cell *matCellDef="let s" data-acciones>
+              <button mat-icon-button (click)="verPlantas(s)" title="Plantas de proceso"><mat-icon>factory</mat-icon></button>
               <button mat-icon-button (click)="editar(s)" title="Renombrar"><mat-icon>edit</mat-icon></button>
               @if (s.activa) {
                 <button mat-icon-button (click)="desactivar(s)" title="Desactivar"><mat-icon>block</mat-icon></button>
@@ -113,6 +115,10 @@ export class SedeListComponent {
       actual ? 'Sede actualizada' : 'Sede creada',
       () => this.cancelarEdicion()
     );
+  }
+
+  verPlantas(sede: Sede): void {
+    this.dialog.open(PlantasDialogComponent, { width: '480px', data: sede });
   }
 
   editar(sede: Sede): void {

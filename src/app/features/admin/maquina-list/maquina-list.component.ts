@@ -42,7 +42,7 @@ export class MaquinaListComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly columnas = ['nombre', 'orden', 'supervisor', 'activo', 'acciones'];
+  readonly columnas = ['nombre', 'planta', 'orden', 'supervisor', 'activo', 'acciones'];
   readonly maquinas = signal<Maquina[]>([]);
   readonly cargando = signal(true);
   readonly nombreCampana = signal<string>('');
