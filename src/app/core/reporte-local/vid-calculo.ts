@@ -13,6 +13,9 @@ export interface PlantaVid {
   principal: boolean;
 }
 
+/** Formato del avance de una planta (catalogo cerrado, igual que LayoutAvance en el servidor). */
+export type LayoutAvance = 'INGRESOS_STOCK' | 'META_PROCESO' | 'COMBINADO';
+
 export const PLANTA_UNICA: PlantaVid = { id: null, nombre: '', orden: 0, principal: true };
 
 export interface LoteVid {
@@ -56,6 +59,10 @@ export interface ContextoVid {
   ingresosDia?: LoteVid[] | null;
   /** El ingreso anterior por fecha de cosecha; sin dato = sin detalle. */
   ingresosAnteriores?: LoteVid[] | null;
+  /** Jabas que procesaron HOY las otras plantas y se descuentan de este stock; sin dato = 0 (avances independientes). */
+  descuentoOtrasDia?: number | null;
+  /** Lo mismo, de los dias previos de la campana. */
+  descuentoOtrasAnterior?: number | null;
 }
 
 export interface FilaModuloVid {
@@ -118,6 +125,8 @@ export interface ResultadoVid {
   deficitAnterior: number;
   supervisores: ResumenSupervisorVid[];
   totalSupervisores: number;
+  /** true = la proyeccion (o meta) se digito; false = `proyeccion` es solo el ingreso del dia. */
+  proyeccionDigitada: boolean;
 }
 
 export const SIN_SUPERVISOR = 'SIN SUPERVISOR';
@@ -141,6 +150,21 @@ export function totalCalculado(h: HoraVid): number {
 
 export function totalHora(h: HoraVid): number {
   return h.totalAjustado != null ? h.totalAjustado : totalCalculado(h);
+}
+
+/**
+ * Las horas de UNA planta: solo sus modulos, sin las horas en que no trabajo. La numeracion es la del corte. El total
+ * ajustado a mano es uno por corte y no se reparte: solo se conserva si TODOS los modulos del corte son de la planta.
+ * (Espejo de AvanceVid.porPlanta.)
+ */
+export function porPlantaVid(horas: HoraVid[], plantaId: number | null): HoraVid[] {
+  const out: HoraVid[] = [];
+  for (const h of horas) {
+    const propios = h.modulos.filter((m) => plantaDe(m).id === plantaId);
+    if (!propios.length) continue;
+    out.push({ ...h, totalAjustado: propios.length === h.modulos.length ? h.totalAjustado : null, modulos: propios });
+  }
+  return out;
 }
 
 const plantaDe = (m: ModuloHora): PlantaVid => m.planta ?? PLANTA_UNICA;
@@ -195,7 +219,7 @@ function estatusIngresos(ctx: ContextoVid, stockPrevio: number, porConsumir: num
     if (ctx.stockAnterior != null) {
       sumar(ctx.stockAnteriorFecha ?? ayer, stockPrevio);
     } else if (ctx.ingresosAnteriores?.length) {
-      let consumido = ctx.acumuladoAnterior;
+      let consumido = ctx.acumuladoAnterior + nz(ctx.descuentoOtrasAnterior);
       for (const l of [...ctx.ingresosAnteriores].sort((a, b) => porFecha([a.fecha, 0], [b.fecha, 0]))) {
         const usa = Math.min(consumido, l.jabas);
         consumido -= usa;
@@ -290,8 +314,12 @@ export function calcularVid(entrada: HoraVid[], ctx: ContextoVid): ResultadoVid 
 
   const totalAcumulado = ctx.acumuladoAnterior + procesado;
   // El stock digitado a mano manda; si no hay, se deduce del historial (ingresado - procesado en dias previos).
-  const stockAnterior = ctx.stockAnterior != null ? ctx.stockAnterior : ctx.ingresoAnterior - ctx.acumuladoAnterior;
-  const stock = stockAnterior + ctx.ingresoDia - procesado;
+  // Con el descuento activo, lo procesado en otras plantas tambien sale de este stock.
+  const descuentoDia = nz(ctx.descuentoOtrasDia);
+  const stockAnterior = ctx.stockAnterior != null
+    ? ctx.stockAnterior
+    : ctx.ingresoAnterior - ctx.acumuladoAnterior - nz(ctx.descuentoOtrasAnterior);
+  const stock = stockAnterior + ctx.ingresoDia - procesado - descuentoDia;
   const deficitAnterior = Math.max(-stockAnterior, 0);
   return {
     bloques,
@@ -303,10 +331,11 @@ export function calcularVid(entrada: HoraVid[], ctx: ContextoVid): ResultadoVid 
     acumuladoAnterior: ctx.acumuladoAnterior,
     totalAcumulado,
     stock,
-    ingresos: estatusIngresos(ctx, stockAnterior, procesado + deficitAnterior),
+    ingresos: estatusIngresos(ctx, stockAnterior, procesado + descuentoDia + deficitAnterior),
     deficitAnterior,
     supervisores,
-    totalSupervisores: totalSup
+    totalSupervisores: totalSup,
+    proyeccionDigitada: ctx.proyeccion != null
   };
 }
 
@@ -325,7 +354,31 @@ const hm = (t: string): string => {
 };
 const declaraMinutos = (obs: string | null): boolean => obs != null && MINUTOS.test(obs);
 
+/** Todas las reglas, con el stock del reporte. */
 export function validarVid(entrada: HoraVid[], r: ResultadoVid): Advertencia[] {
+  return [...validarHorasVid(entrada), ...validarResultadoVid(r, true)];
+}
+
+/** Reglas del resultado de UN avance (una planta): supervisores y, si maneja stock, que no quede negativo. */
+export function validarResultadoVid(r: ResultadoVid, conStock: boolean): Advertencia[] {
+  const out: Advertencia[] = [];
+  if (r.totalSupervisores !== r.procesadoDia) {
+    out.push({
+      hora: null, modulo: null, codigo: 'SUPERVISOR_DESCUADRADO',
+      mensaje: `El resumen por supervisor suma ${r.totalSupervisores} pero el total por horas es ${r.procesadoDia}.`
+    });
+  }
+  if (conStock && r.stock < 0) {
+    out.push({
+      hora: null, modulo: null, codigo: 'STOCK_NEGATIVO',
+      mensaje: `Se proceso mas de lo ingresado: el stock queda en ${r.stock} jabas. Revisa los ingresos de materia prima.`
+    });
+  }
+  return out;
+}
+
+/** Reglas por hora y por modulo (horarios, personas, repetidos). Se evaluan UNA vez sobre todos los modulos. */
+export function validarHorasVid(entrada: HoraVid[]): Advertencia[] {
   const horas = entrada.map(agruparPorPlanta);
   const out: Advertencia[] = [];
   let previa: HoraVid | null = null;
@@ -386,17 +439,5 @@ export function validarVid(entrada: HoraVid[], r: ResultadoVid): Advertencia[] {
     previa = h;
   }
 
-  if (r.totalSupervisores !== r.procesadoDia) {
-    out.push({
-      hora: null, modulo: null, codigo: 'SUPERVISOR_DESCUADRADO',
-      mensaje: `El resumen por supervisor suma ${r.totalSupervisores} pero el total por horas es ${r.procesadoDia}.`
-    });
-  }
-  if (r.stock < 0) {
-    out.push({
-      hora: null, modulo: null, codigo: 'STOCK_NEGATIVO',
-      mensaje: `Se proceso mas de lo ingresado: el stock queda en ${r.stock} jabas. Revisa los ingresos de materia prima.`
-    });
-  }
   return out;
 }

@@ -10,6 +10,7 @@ import { ProcesoDiarioService } from '../../../core/services/proceso-diario.serv
 import { CampanaService } from '../../../core/services/campana.service';
 import { VariedadService } from '../../../core/services/variedad.service';
 import { ProductoService } from '../../../core/services/producto.service';
+import { PlantaService } from '../../../core/services/planta.service';
 
 describe('IngresoMateriaPrimaComponent (pegar desde Excel)', () => {
   const actualizar = jasmine.createSpy('actualizar').and.callFake((_id: number, req: unknown) => of(req));
@@ -27,6 +28,7 @@ describe('IngresoMateriaPrimaComponent (pegar desde Excel)', () => {
         { provide: ProcesoDiarioService, useValue: { obtener: () => of({ campanaId: 1 }) } },
         { provide: CampanaService, useValue: { obtener: () => of({ productoId: 1 }) } },
         { provide: ProductoService, useValue: { listar: () => of([{ id: 1, nombre: 'Arandano', plantillaReporte: 'ARANDANO' }]) } },
+        { provide: PlantaService, useValue: { listar: () => of([]) } },
         { provide: VariedadService, useValue: { listarPorProducto: () => of([{ id: 1, nombre: 'Ventura' }, { id: 2, nombre: 'Biloxi' }]) } }
       ]
     });
@@ -81,6 +83,7 @@ describe('IngresoMateriaPrimaComponent (totales)', () => {
         { provide: ProcesoDiarioService, useValue: { obtener: () => of({ campanaId: 1 }) } },
         { provide: CampanaService, useValue: { obtener: () => of({ productoId: 1 }) } },
         { provide: ProductoService, useValue: { listar: () => of([{ id: 1, nombre: 'Arandano', plantillaReporte: 'ARANDANO' }]) } },
+        { provide: PlantaService, useValue: { listar: () => of([]) } },
         { provide: VariedadService, useValue: { listarPorProducto: () => of([]) } }
       ]
     });
@@ -107,6 +110,7 @@ describe('IngresoMateriaPrimaComponent (proyeccion de Vid)', () => {
         { provide: ProcesoDiarioService, useValue: { obtener: () => of({ campanaId: 1, proyeccionJabas: 4000 }), actualizarProyeccion } },
         { provide: CampanaService, useValue: { obtener: () => of({ productoId: 1 }) } },
         { provide: ProductoService, useValue: { listar: () => of([{ id: 1, nombre: 'Uva', plantillaReporte: plantilla }]) } },
+        { provide: PlantaService, useValue: { listar: () => of([]) } },
         { provide: VariedadService, useValue: { listarPorProducto: () => of([]) } }
       ]
     });
@@ -164,6 +168,7 @@ describe('IngresoMateriaPrimaComponent (Vid: stock anterior y sin kilos)', () =>
         { provide: ProcesoDiarioService, useValue: { obtener: () => of({ campanaId: 1, fecha: '2026-11-04', ...proceso }), actualizarStockAnterior } },
         { provide: CampanaService, useValue: { obtener: () => of({ productoId: 1 }) } },
         { provide: ProductoService, useValue: { listar: () => of([{ id: 1, nombre: 'Uva', plantillaReporte: plantilla }]) } },
+        { provide: PlantaService, useValue: { listar: () => of([]) } },
         { provide: VariedadService, useValue: { listarPorProducto: () => of([{ id: 1, nombre: 'Sweet Globe' }]) } }
       ]
     });

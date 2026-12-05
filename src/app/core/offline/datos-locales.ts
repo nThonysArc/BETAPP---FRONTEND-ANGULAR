@@ -209,6 +209,8 @@ export function construirIngresoLocal(
     kilos: request.kilos,
     pesoPromedioPorJaba: request.jabas > 0 ? redondear(request.kilos / request.jabas) : null,
     actualizadoEn: new Date().toISOString(),
-    ...(request.fechaCosecha ? { fechaCosecha: request.fechaCosecha } : {})
+    ...(request.fechaCosecha ? { fechaCosecha: request.fechaCosecha } : {}),
+    ...(request.plantaId != null ? { plantaId: request.plantaId, plantaNombre: existente?.plantaNombre ?? null }
+      : existente?.plantaId != null ? { plantaId: existente.plantaId, plantaNombre: existente.plantaNombre ?? null } : {})
   };
 }

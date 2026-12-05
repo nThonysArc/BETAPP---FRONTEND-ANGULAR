@@ -7,6 +7,9 @@ export interface IngresoMateriaPrima {
   pesoPromedioPorJaba: number | null;
   actualizadoEn: string;
   fechaCosecha?: string | null;
+  /** Planta a la que se envio la fruta (Vid). Las copias anteriores al V23 no lo traen: era la principal. */
+  plantaId?: number | null;
+  plantaNombre?: string | null;
 }
 
 export interface IngresoMateriaPrimaRequest {
@@ -15,4 +18,6 @@ export interface IngresoMateriaPrimaRequest {
   kilos: number;
   /** Solo Vid; sin dato = el dia del proceso. */
   fechaCosecha?: string;
+  /** Solo Vid; sin dato = la planta principal de la sede. */
+  plantaId?: number;
 }

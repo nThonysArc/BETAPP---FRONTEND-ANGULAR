@@ -15,7 +15,10 @@ import { CorteService } from '../../core/services/corte.service';
 import { numerosDeHora } from '../../core/utils/horas-corte.util';
 import { CampanaService } from '../../core/services/campana.service';
 import { ProcesoDiarioService } from '../../core/services/proceso-diario.service';
-import { construirMensajeReporte, esProcesoVid, nombreProcesoParaMensaje, procesoPorDefecto } from '../../core/utils/mensaje-reporte.util';
+import {
+  construirMensajeReporte, esProcesoVid, mensajeDePlantilla, nombreProcesoParaMensaje, procesoPorDefecto, textoHora
+} from '../../core/utils/mensaje-reporte.util';
+import { ReporteVidInfo } from '../../core/models/reporte-vid.model';
 import {
   asuntoBase, construirEml, fechaConPuntos, htmlCorreo, nombreProcesoCorreo, nuevoMessageId,
   saludoCorreo
@@ -46,6 +49,14 @@ interface ContextoEnvio {
   sede: string | null;
 }
 
+/** Un avance para compartir: la imagen y el mensaje de una planta (en Arandano y sedes de una planta hay uno solo). */
+interface ItemReporte {
+  info: ReporteVidInfo | null;
+  blob: Blob;
+  url: string;
+  mensaje: string;
+}
+
 @Component({
   selector: 'app-reporte-compartir-dialog',
   standalone: true,
@@ -61,6 +72,16 @@ interface ContextoEnvio {
       } @else if (error()) {
         <p class="error">{{ error() }}</p>
       } @else {
+        @if (items().length > 1) {
+          <div class="plantas">
+            @for (it of items(); track $index) {
+              <button mat-stroked-button type="button" [class.activa]="$index === activo()" (click)="activo.set($index)">
+                {{ it.info?.nombre }}
+              </button>
+            }
+          </div>
+          <p class="nota">Cada planta tiene su imagen y su mensaje: se comparten una por una.</p>
+        }
         <div class="visor" [class.ampliada]="ampliada()">
           <img [src]="urlImagen()" alt="Imagen del reporte de avance" class="imagen" />
         </div>
@@ -156,6 +177,8 @@ interface ContextoEnvio {
     .nota { opacity: .7; font-size: 12px; }
     .acciones-correo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .acciones { flex-wrap: wrap; gap: 8px; }
+    .plantas { display: flex; flex-wrap: wrap; gap: 8px; }
+    .plantas .activa { background: var(--mat-sys-primary-container, #f7e9ec); font-weight: 600; }
   `]
 })
 export class ReporteCompartirDialogComponent implements OnDestroy {
@@ -169,9 +192,25 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
 
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
-  readonly urlImagen = signal<string>('');
+  /** Un avance por planta que trabajo; el activo es el que se ve y el que se comparte. */
+  readonly items = signal<ItemReporte[]>([]);
+  readonly activo = signal(0);
+  readonly urlImagen = computed(() => this.items()[this.activo()]?.url ?? '');
   readonly ampliada = signal(false);
-  mensaje = '';
+
+  private get actual(): ItemReporte | undefined {
+    return this.items()[this.activo()];
+  }
+
+  /** Mensaje del avance activo: cada planta conserva el suyo al cambiar de pestana. */
+  get mensaje(): string {
+    return this.actual?.mensaje ?? '';
+  }
+
+  set mensaje(valor: string) {
+    const a = this.actual;
+    if (a) a.mensaje = valor;
+  }
 
   // ---- Correo (Outlook) ----
   readonly correoAbierto = signal(false);
@@ -184,34 +223,41 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
   private contexto: ContextoEnvio | null = null;
   private anteriores: string[] = [];
 
-  private blob: Blob | null = null;
+  private get blob(): Blob | null {
+    return this.actual?.blob ?? null;
+  }
 
   readonly puedeCopiarImagen =
     typeof ClipboardItem !== 'undefined' && !!navigator.clipboard && typeof navigator.clipboard.write === 'function';
 
   /** Solo hay menu nativo con archivo en celulares/navegadores que lo soportan. */
   readonly puedeCompartirArchivo = computed(() => {
-    if (!this.blob || typeof navigator.canShare !== 'function') return false;
+    const a = this.items()[this.activo()];
+    if (!a || typeof navigator.canShare !== 'function') return false;
     return navigator.canShare({ files: [this.archivo()] });
   });
 
   constructor() {
     // La imagen es lo importante; el avance solo sirve para saber que hora va. Si falla, igual se comparte.
-    forkJoin({
-      imagen: this.reporteService.obtenerImagenReporte(this.data.procesoDiarioId),
-      avance: this.reporteService.obtenerAvance(this.data.procesoDiarioId).pipe(catchError(() => of(null))),
-      cortes: this.corteService.listar(this.data.procesoDiarioId).pipe(catchError(() => of(null))),
-      // Producto del proceso (proceso -> campana -> producto) para nombrar el cultivo en el mensaje.
-      producto: this.procesoService.obtener(this.data.procesoDiarioId).pipe(
-        switchMap((p) => this.campanaService.obtener(p.campanaId).pipe(
-          map((c) => ({ ...c, fecha: p.fecha, sede: p.sedeNombre ?? null })))),
-        map((c) => ({ producto: c.productoNombre, anio: c.anio ?? null, fecha: c.fecha, sede: c.sede })),
-        catchError(() => of(null))
-      )
-    }).subscribe({
-      next: ({ imagen, avance, cortes, producto }) => {
-        this.blob = imagen;
-        this.urlImagen.set(URL.createObjectURL(imagen));
+    // Un proceso de Vid puede tener varios avances (uno por planta): primero se averigua cuales, luego sus imagenes.
+    const id = this.data.procesoDiarioId;
+    this.reporteService.obtenerReportesVid(id).pipe(
+      catchError(() => of([] as ReporteVidInfo[])),
+      switchMap((infos) => forkJoin({
+        imagenes: forkJoin((infos.length ? infos : [null]).map((info) =>
+          this.reporteService.obtenerImagenReporte(id, info?.plantaId ?? null).pipe(map((blob) => ({ info, blob }))))),
+        avance: this.reporteService.obtenerAvance(id).pipe(catchError(() => of(null))),
+        cortes: this.corteService.listar(id).pipe(catchError(() => of(null))),
+        // Producto del proceso (proceso -> campana -> producto) para nombrar el cultivo en el mensaje.
+        producto: this.procesoService.obtener(id).pipe(
+          switchMap((p) => this.campanaService.obtener(p.campanaId).pipe(
+            map((c) => ({ ...c, fecha: p.fecha, sede: p.sedeNombre ?? null })))),
+          map((c) => ({ producto: c.productoNombre, anio: c.anio ?? null, fecha: c.fecha, sede: c.sede })),
+          catchError(() => of(null))
+        )
+      }))
+    ).subscribe({
+      next: ({ imagenes, avance, cortes, producto }) => {
         // La hora se cuenta con los cortes, igual que en el reporte (el almuerzo general no ocupa numero de
         // hora), asi Arandano y Vid dicen lo mismo. Solo si no hay cortes se recurre al avance en linea.
         let ultima: number | null = null;
@@ -224,12 +270,14 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
           if (horas.length) ultima = horas[horas.length - 1].numero;
         }
         const vid = esProcesoVid(avance?.plantilla, producto?.producto);
-        this.mensaje = construirMensajeReporte(
-          new Date(), ultima,
-          producto ? nombreProcesoParaMensaje(producto.producto) : procesoPorDefecto(avance?.plantilla),
-          vid,
-          producto?.sede
-        );
+        const varias = imagenes.length > 1;
+        this.items.set(imagenes.map(({ info, blob }) => ({
+          info,
+          blob,
+          url: URL.createObjectURL(blob),
+          mensaje: this.mensajeInicial(info, varias, info?.ultimaHora ?? ultima, producto, vid, avance?.plantilla)
+        })));
+        this.activo.set(0);
         if (producto) this.prepararCorreo(producto);
         this.cargando.set(false);
       },
@@ -240,13 +288,43 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
     });
   }
 
+  /**
+   * Mensaje que acompana la imagen: la plantilla editable de la planta (con {saludo} {hora} {planta} {sede}
+   * {fecha} {producto}) o, si no tiene, el de siempre. La planta principal conserva el mensaje de siempre; las
+   * demas llevan su nombre ("Selección Vid Congelado").
+   */
+  private mensajeInicial(
+    info: ReporteVidInfo | null, varias: boolean, hora: number | null,
+    producto: ContextoEnvio | null, vid: boolean, plantilla: 'ARANDANO' | 'VID' | null | undefined
+  ): string {
+    const ahora = new Date();
+    if (info?.mensajePlantilla) {
+      return mensajeDePlantilla(info.mensajePlantilla, {
+        saludo: saludoSegunHora(ahora),
+        hora: hora != null ? textoHora(hora) : '',
+        planta: info.nombre,
+        sede: producto?.sede ?? '',
+        fecha: producto?.fecha ? producto.fecha.split('-').reverse().join('/') : '',
+        producto: producto?.producto ?? ''
+      });
+    }
+    return construirMensajeReporte(
+      ahora, hora,
+      producto ? nombreProcesoParaMensaje(producto.producto) : procesoPorDefecto(plantilla),
+      vid,
+      producto?.sede,
+      varias && info && !info.principal ? info.nombre : null
+    );
+  }
+
   ngOnDestroy(): void {
-    if (this.urlImagen()) URL.revokeObjectURL(this.urlImagen());
+    for (const it of this.items()) URL.revokeObjectURL(it.url);
   }
 
   private archivo(): File {
     const sede = this.contexto?.sede ? `-${this.contexto.sede.trim().replace(/\s+/g, '-')}` : '';
-    return new File([this.blob!], `avance${sede}-${this.data.fecha ?? 'reporte'}.png`, { type: 'image/png' });
+    const planta = this.items().length > 1 && this.actual?.info ? `-${this.actual.info.nombre.trim().replace(/\s+/g, '-')}` : '';
+    return new File([this.blob!], `avance${sede}${planta}-${this.data.fecha ?? 'reporte'}.png`, { type: 'image/png' });
   }
 
   async compartir(): Promise<void> {

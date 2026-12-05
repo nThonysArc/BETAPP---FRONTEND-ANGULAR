@@ -30,9 +30,15 @@ export class ProcesoDiarioService {
     return this.http.get<Arrastre>(`${this.baseUrl}/${id}/arrastre`);
   }
 
-  /** Guarda la proyeccion de jabas del dia (Vid); null la borra. */
-  actualizarProyeccion(id: number, jabas: number | null): Observable<ProcesoDiario> {
-    return this.http.put<ProcesoDiario>(`${this.baseUrl}/${id}/proyeccion`, { jabas });
+  /** Guarda la proyeccion de jabas del dia de una planta (Vid; sin planta, la principal); null la borra. */
+  actualizarProyeccion(id: number, jabas: number | null, plantaId?: number): Observable<ProcesoDiario> {
+    return this.http.put<ProcesoDiario>(`${this.baseUrl}/${id}/proyeccion`,
+      plantaId != null ? { jabas, plantaId } : { jabas });
+  }
+
+  /** Interruptor "descontar avance de Congelado del stock de Fresco" (Vid). */
+  actualizarDescuentoPlantas(id: number, activo: boolean): Observable<ProcesoDiario> {
+    return this.http.put<ProcesoDiario>(`${this.baseUrl}/${id}/descontar-otras-plantas`, { activo });
   }
 
   /** Guarda el stock que quedo de un dia previo (Vid); jabas null lo borra. fecha null = el dia anterior al proceso. */

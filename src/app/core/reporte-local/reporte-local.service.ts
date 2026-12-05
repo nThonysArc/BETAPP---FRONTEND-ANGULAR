@@ -13,15 +13,18 @@ import { ProductoService } from '../services/producto.service';
 import { respuestaAvanceLocal } from './avance-vivo-local';
 import { Imagen, cargarImagen, renderizarReportePng } from './reporte-canvas';
 import { ReporteDatos, construirDatosReporte } from './reporte-datos';
-import { HoraVid, PLANTA_UNICA, PlantaVid, ResultadoVid, calcularVid, numerarHorasVid, validarVid } from './vid-calculo';
+import { HoraVid, PLANTA_UNICA, PlantaVid, numerarHorasVid } from './vid-calculo';
+import { AvancePlanta, PlantaAvance, construirAvancesVid } from './vid-avances';
+import { Planta } from '../models/planta.model';
+import { PlantaService } from '../services/planta.service';
 import { Arrastre } from '../models/proceso-diario.model';
 import { renderizarReporteVidPng } from './vid-canvas';
 
 export interface ReporteLocal {
   /** Datos de la plantilla Arandano (null si el producto usa la de Vid). */
   datos: ReporteDatos | null;
-  /** Calculo de la plantilla Vid (null si es Arandano). */
-  vid: { horas: HoraVid[]; resultado: ResultadoVid; advertencias: Advertencia[] } | null;
+  /** Calculo de la plantilla Vid (null si es Arandano): un avance por planta y las advertencias del dia. */
+  vid: { reportes: AvancePlanta[]; advertencias: Advertencia[] } | null;
   estado: 'ABIERTO' | 'CERRADO';
   plantilla: 'ARANDANO' | 'VID';
   producto: string;
@@ -41,6 +44,30 @@ export function plantasPorMaquina(maquinas: Maquina[]): Map<number, PlantaVid> {
   return new Map(maquinas.filter((m) => m.plantaId != null).map((m) => [m.id, {
     id: m.plantaId!, nombre: m.plantaNombre ?? '', orden: m.plantaOrden ?? 0, principal: m.plantaPrincipal ?? true
   }]));
+}
+
+/**
+ * Plantas activas con su configuracion de avance. Sin la lista de la sede (copia antigua sin conexion) se deducen de
+ * los modulos: la principal usa "ingresos y stock" y las demas "meta de proceso", como en el servidor.
+ */
+export function plantasDeAvance(sede: Planta[], porMaquina: Map<number, PlantaVid>): PlantaAvance[] {
+  const activas = sede.filter((p) => p.activa).sort((a, b) => a.orden - b.orden || a.id - b.id);
+  if (activas.length) {
+    return activas.map((p, i) => ({
+      id: p.id, nombre: p.nombre, orden: p.orden, principal: i === 0,
+      layout: p.layout ?? (i === 0 ? 'INGRESOS_STOCK' : 'META_PROCESO'), mensajePlantilla: p.mensajePlantilla ?? null
+    }));
+  }
+  const vistas = new Map<number, PlantaVid>();
+  for (const p of porMaquina.values()) if (p.id != null) vistas.set(p.id, p);
+  const lista = [...vistas.values()].sort((a, b) => a.orden - b.orden || a.id! - b.id!);
+  if (!lista.length) {
+    return [{ id: 0, nombre: '', orden: 0, principal: true, layout: 'INGRESOS_STOCK', mensajePlantilla: null }];
+  }
+  return lista.map((p, i) => ({
+    id: p.id!, nombre: p.nombre, orden: p.orden, principal: i === 0,
+    layout: i === 0 ? 'INGRESOS_STOCK' : 'META_PROCESO', mensajePlantilla: null
+  }));
 }
 
 /** Corte guardado -> hora de Vid (espejo de AvanceVidService.mapearHora): un modulo por detalle. */
@@ -94,6 +121,7 @@ export class ReporteLocalService {
   private readonly ingresos = inject(IngresoMateriaPrimaService);
   private readonly maquinas = inject(MaquinaService);
   private readonly productos = inject(ProductoService);
+  private readonly plantasSvc = inject(PlantaService);
 
   obtener(procesoId: number): Observable<ReporteLocal> {
     return this.procesos.obtener(procesoId).pipe(
@@ -108,10 +136,14 @@ export class ReporteLocalService {
                 catchError(() => this.maquinas.listarPorCampana(proceso.campanaId)),
                 catchError(() => of([] as Maquina[]))),
               productos: this.productos.listar().pipe(catchError(() => of([]))),
+              // Layout y mensaje de cada planta; sin ellos (copia antigua) se deducen de los modulos.
+              plantasSede: (proceso.sedeId != null
+                ? this.plantasSvc.listar(proceso.sedeId).pipe(catchError(() => of([] as Planta[])))
+                : of([] as Planta[])),
               arrastre: this.procesos.arrastre(procesoId).pipe(
                 catchError(() => of<Arrastre>({ ingresoAnteriorJabas: 0, acumuladoAnteriorJabas: 0 })))
             }).pipe(
-              map(({ ingresos, lista, maquinas, productos, arrastre }) => {
+              map(({ ingresos, lista, maquinas, productos, arrastre, plantasSede }) => {
                 const plantilla = productos.find((p) => p.id === campana.productoId)?.plantillaReporte
                   ?? (/vid|uva/i.test(campana.productoNombre) ? 'VID' : 'ARANDANO');
                 const supervisorPorMaquina = new Map(maquinas.map((m) => [m.id, m.supervisorNombre]));
@@ -119,27 +151,34 @@ export class ReporteLocalService {
                 const base = {
                   estado: proceso.estado as 'ABIERTO' | 'CERRADO', plantilla, producto: campana.productoNombre,
                   anio: campana.anio ?? null, sede: proceso.sedeNombre ?? null, fecha: proceso.fecha,
-                  version: `local:${proceso.proyeccionJabas ?? ''}:${proceso.stockAnteriorJabas ?? ''}:${proceso.stockAnteriorFecha ?? ''}:${lista.length}:${ingresos.length}:` +
+                  version: `local:${proceso.proyeccionJabas ?? ''}:${(proceso.proyecciones ?? []).map((x) => `${x.plantaId}=${x.jabas}`).join(',')}:` +
+                    `${proceso.descontarOtrasPlantas ? 1 : 0}:${proceso.stockAnteriorJabas ?? ''}:${proceso.stockAnteriorFecha ?? ''}:${lista.length}:${ingresos.length}:` +
                     lista.map((c) => `${c.pesoTotalEfectivo}/${c.jabasTotalEfectivo}`).join(',')
                 };
                 if (plantilla === 'VID') {
                   const plantas = plantasPorMaquina(maquinas);
-                  const principal = [...plantas.values()].find((p) => p.principal) ?? PLANTA_UNICA;
+                  const config = plantasDeAvance(plantasSede, plantas);
+                  const principal = plantas.size ? [...plantas.values()].find((p) => p.principal) ?? PLANTA_UNICA : PLANTA_UNICA;
                   const horas = numerarHorasVid([...cortes].sort((a, b) => a.numeroCorte - b.numeroCorte)
                     .map((c) => horaVidDeCorte(c, supervisorPorMaquina, plantas, principal)));
-                  const resultado = calcularVid(horas, {
+                  const idPrincipal = config[0].id;
+                  const { reportes, advertencias } = construirAvancesVid({
                     fechaProceso: proceso.fecha,
-                    ingresoDia: ingresos.reduce((a, i) => a + (Number(i.jabas) || 0), 0),
-                    ingresoAnterior: Number(arrastre.ingresoAnteriorJabas) || 0,
-                    acumuladoAnterior: Number(arrastre.acumuladoAnteriorJabas) || 0,
-                    proyeccion: proceso.proyeccionJabas ?? null,
+                    horas,
+                    plantas: config,
+                    ingresos: ingresos.map((i) => ({
+                      fecha: i.fechaCosecha ?? proceso.fecha, jabas: Number(i.jabas) || 0, plantaId: i.plantaId ?? null
+                    })),
+                    arrastre,
+                    // Con el detalle por planta manda; una copia antigua solo conocia la de la planta principal.
+                    proyeccionDe: (id) => proceso.proyecciones
+                      ? proceso.proyecciones.find((x) => x.plantaId === id)?.jabas ?? null
+                      : id === idPrincipal ? proceso.proyeccionJabas ?? null : null,
                     stockAnterior: proceso.stockAnteriorJabas ?? null,
                     stockAnteriorFecha: proceso.stockAnteriorFecha ?? null,
-                    ingresosDia: ingresos.map((i) => ({ fecha: i.fechaCosecha ?? proceso.fecha, jabas: Number(i.jabas) || 0 })),
-                    ingresosAnteriores: arrastre.ingresosAnteriores?.map(
-                      (l) => ({ fecha: l.fechaCosecha, jabas: Number(l.jabas) || 0 })) ?? null
+                    descontarOtrasPlantas: !!proceso.descontarOtrasPlantas
                   });
-                  return { ...base, datos: null, vid: { horas, resultado, advertencias: validarVid(horas, resultado) } };
+                  return { ...base, datos: null, vid: { reportes, advertencias } };
                 }
                 const datos = construirDatosReporte(
                   {
@@ -157,11 +196,12 @@ export class ReporteLocalService {
     );
   }
 
-  /** PNG del reporte dibujado en el dispositivo (Arandano o Vid, segun el producto). */
-  imagen(procesoId: number): Observable<Blob> {
+  /** PNG del reporte dibujado en el dispositivo (Arandano, o el avance de una planta de Vid; sin planta, el primero). */
+  imagen(procesoId: number, plantaId?: number | null): Observable<Blob> {
     return this.obtener(procesoId).pipe(
       switchMap(async (r) => {
         if (r.plantilla === 'VID' && r.vid) {
+          const avance = r.vid.reportes.find((a) => a.plantaId === plantaId) ?? r.vid.reportes[0];
           const slug = slugProducto(r.producto);
           const [logo, izq, der] = await Promise.all([
             cargarImagen('reporte/logo-beta-transparente.png'),
@@ -170,13 +210,19 @@ export class ReporteLocalService {
           ]);
           return renderizarReporteVidPng({
             titulo: 'AVANCE POR HORA DE SELECCIÓN ' + r.producto.toLocaleUpperCase('en-US') + (r.anio != null ? ' ' + r.anio : ''),
-            fechaProceso: r.fecha, resultado: r.vid.resultado, logo, fotoIzquierda: izq ?? der, fotoDerecha: der
+            fechaProceso: r.fecha, resultado: avance.resultado, logo, fotoIzquierda: izq ?? der, fotoDerecha: der,
+            layout: avance.layout, etiquetaTotal: avance.etiquetaTotal
           });
         }
         const [logo, foto] = await Promise.all([cargarImagen('reporte/logo-beta.png'), cargarImagen('reporte/producto-arandano.png')]);
         return renderizarReportePng(r.datos!, { logo, foto });
       })
     );
+  }
+
+  /** Los avances del dia (uno por planta que trabajo). Vacio si el producto no usa la plantilla Vid. */
+  reportesVid(procesoId: number): Observable<AvancePlanta[]> {
+    return this.obtener(procesoId).pipe(map((r) => r.vid?.reportes ?? []));
   }
 
   /** Foto del producto ("Vid" -> producto-vid.png; si el nombre termina en "s", tambien sin ella). */

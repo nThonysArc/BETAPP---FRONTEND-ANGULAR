@@ -14,6 +14,10 @@ export interface ProcesoDiario {
   stockAnteriorJabas?: number | null;
   /** Dia al que corresponde ese stock (ISO). */
   stockAnteriorFecha?: string | null;
+  /** Proyeccion (o meta de proceso) de cada planta que la tiene digitada. Sin dato: solo existe `proyeccionJabas`. */
+  proyecciones?: { plantaId: number; jabas: number }[];
+  /** Interruptor: descontar lo procesado en las otras plantas del stock de la principal. */
+  descontarOtrasPlantas?: boolean;
 }
 
 export interface ProcesoDiarioRequest {
@@ -27,4 +31,13 @@ export interface Arrastre {
   acumuladoAnteriorJabas: number;
   /** El ingreso anterior por fecha de cosecha (no viene en datos guardados por versiones previas). */
   ingresosAnteriores?: { fechaCosecha: string; jabas: number }[];
+  /** Lo mismo, por planta (cada avance usa el suyo). Las copias anteriores al V23 no lo traen. */
+  porPlanta?: ArrastrePlanta[];
+}
+
+export interface ArrastrePlanta {
+  plantaId: number;
+  ingresoAnteriorJabas: number;
+  acumuladoAnteriorJabas: number;
+  ingresosAnteriores: { fechaCosecha: string; jabas: number }[];
 }

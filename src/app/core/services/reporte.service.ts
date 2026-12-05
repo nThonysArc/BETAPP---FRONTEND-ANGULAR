@@ -6,6 +6,15 @@ import { ReporteLocalService } from '../reporte-local/reporte-local.service';
 import { environment } from '../../../environments/environment';
 import { Advertencia } from '../models/advertencia.model';
 import { AvanceVersion, AvanceVivoResponse } from '../models/avance-vivo.model';
+import { ReporteVidInfo } from '../models/reporte-vid.model';
+import { AvancePlanta } from '../reporte-local/vid-avances';
+import { bloqueTodoAlmuerzo } from '../reporte-local/vid-calculo';
+
+/** Numero de la ultima hora que si produjo (la barra de almuerzo no cuenta); null si aun no hay ninguna. */
+function ultimaHoraDe(a: AvancePlanta): number | null {
+  const prod = a.resultado.bloques.filter((b) => !bloqueTodoAlmuerzo(b) && b.numero > 0);
+  return prod.length ? prod[prod.length - 1].numero : null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ReporteService {
@@ -53,19 +62,35 @@ export class ReporteService {
     );
   }
 
-  obtenerImagenReporte(procesoDiarioId: number): Observable<Blob> {
+  /** Imagen del avance. En Vid cada planta tiene el suyo: sin plantaId, el primero (el de la planta principal). */
+  obtenerImagenReporte(procesoDiarioId: number, plantaId?: number | null): Observable<Blob> {
     return this.conRespaldo(
-      this.http.get(`${environment.apiUrl}/procesos/${procesoDiarioId}/reporte-imagen`, { responseType: 'blob' }),
-      () => this.local.imagen(procesoDiarioId)
+      this.http.get(`${environment.apiUrl}/procesos/${procesoDiarioId}/reporte-imagen`, {
+        responseType: 'blob',
+        ...(plantaId != null ? { params: { plantaId } } : {})
+      }),
+      () => this.local.imagen(procesoDiarioId, plantaId)
     );
   }
 
-  /** Reporte editable (.xlsx) con formulas vivas. Solo Arandano por ahora. */
-  descargarExcel(procesoDiarioId: number): Observable<HttpResponse<Blob>> {
+  /** Los avances del dia (uno por planta que trabajo). Lista vacia si el producto no usa la plantilla Vid. */
+  obtenerReportesVid(procesoDiarioId: number): Observable<ReporteVidInfo[]> {
+    return this.conRespaldo(
+      this.http.get<ReporteVidInfo[]>(`${environment.apiUrl}/procesos/${procesoDiarioId}/reportes-vid`),
+      () => this.local.reportesVid(procesoDiarioId).pipe(map((lista) => lista.map((a) => ({
+        plantaId: a.plantaId, nombre: a.nombre, layout: a.layout, principal: a.principal, mensajePlantilla: a.mensajePlantilla,
+        ultimaHora: ultimaHoraDe(a)
+      }))))
+    );
+  }
+
+  /** Reporte editable (.xlsx) con formulas vivas. En Vid, el de la planta indicada (sin planta, el primero). */
+  descargarExcel(procesoDiarioId: number, plantaId?: number | null): Observable<HttpResponse<Blob>> {
     // observe 'response' para poder leer el nombre del archivo que manda el backend (Content-Disposition).
     return this.http.get(`${environment.apiUrl}/procesos/${procesoDiarioId}/reporte-excel`, {
       responseType: 'blob',
-      observe: 'response'
+      observe: 'response',
+      ...(plantaId != null ? { params: { plantaId } } : {})
     });
   }
 

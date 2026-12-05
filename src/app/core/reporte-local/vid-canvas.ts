@@ -8,7 +8,7 @@
  */
 import { Imagen, escalaSegura } from './reporte-canvas';
 import {
-  BloqueHoraVid, FilaModuloVid, ResultadoVid, bloqueTodoAlmuerzo
+  BloqueHoraVid, FilaModuloVid, LayoutAvance, ResultadoVid, bloqueTodoAlmuerzo
 } from './vid-calculo';
 
 // ---- Paleta ----
@@ -59,6 +59,10 @@ export interface EntradaVid {
   logo: Imagen | null;
   fotoIzquierda: Imagen | null;
   fotoDerecha: Imagen | null;
+  /** Sin layout = "ingresos y stock". */
+  layout?: LayoutAvance | null;
+  /** Texto que cierra el resumen por supervisor ("TOTAL FRESCO"); sin dato = "TOTAL". */
+  etiquetaTotal?: string | null;
 }
 
 // ---- Formatos (igual que el servidor) ----
@@ -224,11 +228,12 @@ function pintar(g: CanvasRenderingContext2D, p: Pintor, e: EntradaVid): number {
   cabecera(p, e);
   g.save();
   g.translate(DESPLAZAMIENTO, 0);
-  const finIndicadores = indicadores(p, r);
+  const porMeta = e.layout === 'META_PROCESO';
+  const finIndicadores = porMeta ? indicadoresMeta(p, r) : indicadores(p, r);
   const yTabla = Math.max(166, finIndicadores + 28);
   const finTabla = tabla(p, r, yTabla);
-  const finPie = pie(p, r, finTabla);
-  const finResumen = resumenSupervisores(p, r, finTabla + 80);
+  const finPie = pie(p, r, finTabla, porMeta);
+  const finResumen = resumenSupervisores(p, r, finTabla + 80, e.etiquetaTotal);
   g.restore();
   return Math.max(finResumen, finPie) + 24;
 }
@@ -264,6 +269,18 @@ function indicadores(p: Pintor, r: ResultadoVid): number {
 
   y = renglonIndicador(p, y + 8, 'PROCESADO', num(r.procesadoDia), null);
   return renglonIndicador(p, y + 8, 'STOCK TOTAL', num(r.stock), 'JABAS');
+}
+
+/**
+ * Avance por meta de proceso (Congelado): la meta (si se digito) y lo procesado. Sin tabla de ingresos ni
+ * stock total: lo que falta para la meta sale en el pie.
+ */
+function indicadoresMeta(p: Pintor, r: ResultadoVid): number {
+  let y = 77;
+  if (r.proyeccionDigitada) {
+    y = renglonIndicador(p, y, 'PROYECCION DE PROCESO', num(r.proyeccion), 'JABAS') + 8;
+  }
+  return renglonIndicador(p, y, 'PROCESADO', num(r.procesadoDia), r.proyeccionDigitada ? 'JABAS' : null);
 }
 
 /** unidad null = la fila no lleva tercera celda. */
@@ -404,7 +421,7 @@ function bloque(p: Pintor, b: BloqueHoraVid, y: number, omitir: [number, number,
   return y + total;
 }
 
-function pie(p: Pintor, r: ResultadoVid, yTabla: number): number {
+function pie(p: Pintor, r: ResultadoVid, yTabla: number, porMeta: boolean): number {
   const bq = r.bloques;
   // La barra de almuerzo no es una hora de produccion: TOTAL es la ultima hora que si produjo.
   const ultimaProd = [...bq].reverse().find((b) => !bloqueTodoAlmuerzo(b));
@@ -413,9 +430,14 @@ function pie(p: Pintor, r: ResultadoVid, yTabla: number): number {
   const filas: [string, string][] = [
     ['TOTAL', num(ultimaHora)],
     ['ACUMULADO ANTERIOR', num(acumuladoPrevio)],
-    ['TOTAL ACUMULADO', num(r.procesadoDia)],
-    ['STOCK', num(r.stock)]
+    ['TOTAL ACUMULADO', num(r.procesadoDia)]
   ];
+  if (!porMeta) {
+    filas.push(['STOCK', num(r.stock)]);
+  } else if (r.proyeccionDigitada) {
+    // Lo que falta para la meta de proceso (sin meta digitada no hay nada que restar).
+    filas.push(['STOCK', num(r.proyeccion - r.procesadoDia)]);
+  }
   let y = yTabla;
   for (const f of filas) {
     p.caja(E[C_MODULO], y, E[C_TOTAL] - E[C_MODULO], 13, GUINDA_OSCURO, null, 0);
@@ -431,7 +453,7 @@ function pie(p: Pintor, r: ResultadoVid, yTabla: number): number {
 }
 
 /** Un renglon por supervisor + modulo: nombre, modulo, variedad, jabas. */
-function resumenSupervisores(p: Pintor, r: ResultadoVid, y0: number): number {
+function resumenSupervisores(p: Pintor, r: ResultadoVid, y0: number, etiquetaTotal?: string | null): number {
   const x = [80, E[C_MODULO], E[C_PERSONAS], E[C_JABAS], E[C_TOTAL]];
   ['SUPERVISOR', 'MODULO', 'VARIEDAD', 'JABAS'].forEach((t, c) => {
     p.caja(x[c], y0, x[c + 1] - x[c], 16, GUINDA, GRILLA, FINO);
@@ -449,7 +471,8 @@ function resumenSupervisores(p: Pintor, r: ResultadoVid, y0: number): number {
   }
   p.caja(x[2], y, x[3] - x[2], 14, ROSA, GRILLA, FINO);
   p.caja(x[3], y, x[4] - x[3], 14, ROSA, GRILLA, FINO);
-  p.texto('TOTAL', x[2], y, x[3] - x[2], 14, 1, true, 7.2, NEGRO, 0);
+  const cierre = etiquetaTotal && etiquetaTotal.trim() ? etiquetaTotal.trim() : 'TOTAL';
+  p.texto(cierre, x[2], y, x[3] - x[2], 14, 1, true, cierre.length > 14 ? 6.2 : 7.2, NEGRO, 0);
   p.texto(num(r.totalSupervisores), x[3], y, x[4] - x[3], 14, 1, true, 7.2, NEGRO, 0);
   return y + 14;
 }

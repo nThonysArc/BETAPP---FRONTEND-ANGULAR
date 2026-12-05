@@ -53,9 +53,30 @@ export function esProcesoVid(plantilla: 'ARANDANO' | 'VID' | null | undefined, n
  * `numeroHora` es la ultima hora registrada (null si aun no hay: se omite esa linea).
  */
 export function construirMensajeReporte(
-  ahora: Date, numeroHora: number | null, proceso: string, vid = false, sede?: string | null
+  ahora: Date, numeroHora: number | null, proceso: string, vid = false, sede?: string | null, planta?: string | null
 ): string {
-  const destino = (vid ? 'Selección Vid' : `proceso de ${proceso}`) + sufijoSede(sede);
+  // En Vid, una planta que no es la principal se nombra en el mensaje ("Selección Vid Congelado").
+  const destino = (vid ? `Selección Vid${planta ? ' ' + planta : ''}` : `proceso de ${proceso}`) + sufijoSede(sede);
   const base = `${saludoSegunHora(ahora)}, se envía avance por hora de ${destino}`;
   return numeroHora != null ? `${base}:\n${textoHora(numeroHora)}` : `${base}.`;
+}
+
+/** Datos que se pueden usar como {variable} en el mensaje editable de una planta. */
+export interface VariablesMensaje {
+  saludo: string;
+  /** "1ra hora"; vacio si aun no hay horas. */
+  hora: string;
+  planta: string;
+  sede: string;
+  fecha: string;
+  producto: string;
+}
+
+/**
+ * Mensaje a partir de la plantilla editable de la planta: reemplaza {saludo} {hora} {planta} {sede} {fecha}
+ * {producto}. Una variable desconocida queda tal cual (para que se note el error de escritura).
+ */
+export function mensajeDePlantilla(plantilla: string, v: VariablesMensaje): string {
+  return plantilla.replace(/\{(\w+)\}/g, (todo, nombre: string) =>
+    Object.prototype.hasOwnProperty.call(v, nombre) ? v[nombre as keyof VariablesMensaje] : todo);
 }

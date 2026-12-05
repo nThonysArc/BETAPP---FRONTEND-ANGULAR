@@ -26,6 +26,7 @@ type Escritura =
   | { tipo: 'CORTE_ELIMINAR'; procesoId: number; corteId: number }
   | { tipo: 'MATERIA_PRIMA'; procesoId: number }
   | { tipo: 'PROYECCION'; procesoId: number }
+  | { tipo: 'DESCUENTO_PLANTAS'; procesoId: number }
   | { tipo: 'STOCK_ANTERIOR'; procesoId: number }
   | { tipo: 'PROCESO_CERRAR' | 'PROCESO_REABRIR'; procesoId: number };
 
@@ -46,6 +47,9 @@ function clasificar(req: HttpRequest<unknown>): Escritura | null {
   }
   if (req.method === 'PUT' && (m = url.match(/\/procesos\/(\d+)\/proyeccion$/))) {
     return { tipo: 'PROYECCION', procesoId: Number(m[1]) };
+  }
+  if (req.method === 'PUT' && (m = url.match(/\/procesos\/(\d+)\/descontar-otras-plantas$/))) {
+    return { tipo: 'DESCUENTO_PLANTAS', procesoId: Number(m[1]) };
   }
   if (req.method === 'PUT' && (m = url.match(/\/procesos\/(\d+)\/stock-anterior$/))) {
     return { tipo: 'STOCK_ANTERIOR', procesoId: Number(m[1]) };
@@ -163,7 +167,10 @@ async function encolar(store: OfflineStore, e: Escritura, req: HttpRequest<unkno
     case 'MATERIA_PRIMA':
       return store.encolarMateriaPrima(e.procesoId, req.url, req.body as IngresoMateriaPrimaRequest);
     case 'PROYECCION':
-      return store.encolarProyeccion(e.procesoId, req.url, (req.body as { jabas: number | null }).jabas);
+      return store.encolarProyeccion(e.procesoId, req.url, (req.body as { jabas: number | null; plantaId?: number }).jabas,
+        (req.body as { plantaId?: number }).plantaId);
+    case 'DESCUENTO_PLANTAS':
+      return store.encolarDescuentoPlantas(e.procesoId, req.url, (req.body as { activo: boolean }).activo);
     case 'STOCK_ANTERIOR': {
       const c = req.body as { jabas: number | null; fecha: string | null };
       return store.encolarStockAnterior(e.procesoId, req.url, c.jabas, c.fecha);

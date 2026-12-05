@@ -299,9 +299,10 @@ export class OfflineStore {
   ): Promise<IngresoMateriaPrima> {
     const nombres = await this.resolutor();
     const lista = (await this.cacheGet<IngresoMateriaPrima[]>(claveMateria(procesoId))) ?? [];
-    // Un ingreso se identifica por variedad y fecha de cosecha (las copias antiguas no traen fecha).
+    // Un ingreso se identifica por variedad, fecha de cosecha y planta (las copias antiguas no traen fecha ni planta).
     const existente = lista.find((i) => i.variedadId === request.variedadId &&
-      (!request.fechaCosecha || !i.fechaCosecha || i.fechaCosecha === request.fechaCosecha));
+      (!request.fechaCosecha || !i.fechaCosecha || i.fechaCosecha === request.fechaCosecha) &&
+      (request.plantaId == null || i.plantaId == null || i.plantaId === request.plantaId));
     const ingreso = construirIngresoLocal(existente, request, nombres);
     await this.cachePut(
       claveMateria(procesoId),
@@ -312,7 +313,8 @@ export class OfflineStore {
     const previa = pendientes.find(
       (p) => p.tipo === 'MATERIA_PRIMA' && p.procesoId === procesoId &&
         (p.cuerpo as IngresoMateriaPrimaRequest).variedadId === request.variedadId &&
-        (p.cuerpo as IngresoMateriaPrimaRequest).fechaCosecha === request.fechaCosecha
+        (p.cuerpo as IngresoMateriaPrimaRequest).fechaCosecha === request.fechaCosecha &&
+        (p.cuerpo as IngresoMateriaPrimaRequest).plantaId === request.plantaId
     );
     await this.agregarACola({
       ...(previa ?? {
@@ -331,15 +333,26 @@ export class OfflineStore {
 
   /**
    * La proyeccion es un "poner este valor": se refleja ya en el proceso guardado y, si habia una
-   * proyeccion sin enviar, se reemplaza (solo importa la ultima).
+   * proyeccion de la misma planta sin enviar, se reemplaza (solo importa la ultima).
+   * Sin planta es la principal: el proceso guardado la refleja tambien en `proyeccionJabas` (clientes anteriores).
    */
-  async encolarProyeccion(procesoId: number, url: string, jabas: number | null): Promise<ProcesoDiario> {
-    const actualizado = await this.parchearProceso(procesoId, (p) => ({ ...p, proyeccionJabas: jabas }));
+  async encolarProyeccion(procesoId: number, url: string, jabas: number | null, plantaId?: number): Promise<ProcesoDiario> {
+    const actualizado = await this.parchearProceso(procesoId, (p) => {
+      // Se parte de las proyecciones conocidas; una copia anterior al V23 solo tenia la de la planta principal.
+      const otras = (p.proyecciones ?? []).filter((x) => x.plantaId !== plantaId);
+      const proyecciones = plantaId == null || jabas === null ? otras : [...otras, { plantaId, jabas }];
+      return {
+        ...p,
+        proyecciones: plantaId == null ? p.proyecciones : proyecciones,
+        ...(plantaId == null ? { proyeccionJabas: jabas } : {})
+      };
+    });
     if (!actualizado) {
       throw new Error('Este proceso no está disponible sin conexión. Conéctate para guardar la proyección.');
     }
     const pendientes = await offlineDb.todos<EscrituraPendiente>('outbox');
-    const previa = pendientes.find((p) => p.tipo === 'PROYECCION' && p.procesoId === procesoId);
+    const previa = pendientes.find((p) => p.tipo === 'PROYECCION' && p.procesoId === procesoId &&
+      (p.cuerpo as { plantaId?: number }).plantaId === plantaId);
     await this.agregarACola({
       ...(previa ?? {
         metodo: 'PUT' as const,
@@ -349,7 +362,30 @@ export class OfflineStore {
         etiqueta: 'Proyección del día',
         creadoEn: new Date().toISOString()
       }),
-      cuerpo: { jabas },
+      cuerpo: plantaId != null ? { jabas, plantaId } : { jabas },
+      error: undefined
+    });
+    return actualizado;
+  }
+
+  /** El interruptor tambien es un "poner este valor": reemplaza al que estuviera sin enviar. */
+  async encolarDescuentoPlantas(procesoId: number, url: string, activo: boolean): Promise<ProcesoDiario> {
+    const actualizado = await this.parchearProceso(procesoId, (p) => ({ ...p, descontarOtrasPlantas: activo }));
+    if (!actualizado) {
+      throw new Error('Este proceso no está disponible sin conexión. Conéctate para cambiar esta opción.');
+    }
+    const pendientes = await offlineDb.todos<EscrituraPendiente>('outbox');
+    const previa = pendientes.find((p) => p.tipo === 'DESCUENTO_PLANTAS' && p.procesoId === procesoId);
+    await this.agregarACola({
+      ...(previa ?? {
+        metodo: 'PUT' as const,
+        url,
+        procesoId,
+        tipo: 'DESCUENTO_PLANTAS' as const,
+        etiqueta: 'Descuento entre plantas',
+        creadoEn: new Date().toISOString()
+      }),
+      cuerpo: { activo },
       error: undefined
     });
     return actualizado;
@@ -467,7 +503,7 @@ export class OfflineStore {
       const cortes = (await this.cacheGet<Corte[]>(claveCortes(pid))) ?? [];
       await this.cachePut(claveCortes(pid), cortes.map((c) => (c.id === real.id ? real : c)));
       await this.cachePut(claveCorte(pid, real.id), real);
-    } else if ((item.tipo === 'PROCESO_CERRAR' || item.tipo === 'PROCESO_REABRIR' || item.tipo === 'PROYECCION' || item.tipo === 'STOCK_ANTERIOR') && respuesta) {
+    } else if ((item.tipo === 'PROCESO_CERRAR' || item.tipo === 'PROCESO_REABRIR' || item.tipo === 'PROYECCION' || item.tipo === 'DESCUENTO_PLANTAS' || item.tipo === 'STOCK_ANTERIOR') && respuesta) {
       const real = respuesta as ProcesoDiario;
       await this.parchearProceso(pid, () => real);
     }

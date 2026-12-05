@@ -1,5 +1,5 @@
 import { CalculadoraSumasDirective } from '../../../shared/calculadora-sumas/calculadora-sumas.directive';
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,6 +15,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatCardModule } from '@angular/material/card';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { IngresoMateriaPrimaService } from '../../../core/services/ingreso-materia-prima.service';
 import { ProcesoDiarioService } from '../../../core/services/proceso-diario.service';
@@ -22,6 +23,8 @@ import { CampanaService } from '../../../core/services/campana.service';
 import { VariedadService } from '../../../core/services/variedad.service';
 import { ProductoService } from '../../../core/services/producto.service';
 import { IngresoMateriaPrima } from '../../../core/models/ingreso-materia-prima.model';
+import { PlantaService } from '../../../core/services/planta.service';
+import { Planta } from '../../../core/models/planta.model';
 import { Variedad } from '../../../core/models/variedad.model';
 import { FilaPegada, parsearPegado, pareceTabla } from '../../../shared/pegado-excel/pegado-excel.util';
 import { fromIsoDateString, toIsoDateString } from '../../../core/utils/date.util';
@@ -46,6 +49,7 @@ import { CALENDARIO_EN_ESPANOL } from '../../../core/config/calendario-es';
     MatCardModule,
     MatSnackBarModule,
     MatProgressSpinnerModule,
+    MatSlideToggleModule,
     LoadingSpinnerComponent
   ],
   templateUrl: './ingreso-materia-prima.component.html',
@@ -58,6 +62,7 @@ export class IngresoMateriaPrimaComponent {
   private readonly campanaService = inject(CampanaService);
   private readonly variedadService = inject(VariedadService);
   private readonly productoService = inject(ProductoService);
+  private readonly plantaService = inject(PlantaService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -83,6 +88,26 @@ export class IngresoMateriaPrimaComponent {
     return (v === null || v === undefined ? null : Number(v)) !== this.proyeccionGuardada();
   }
 
+  /** Plantas activas de la sede (la primera es la principal: Fresco). Con una sola no se muestra nada de plantas. */
+  readonly plantas = signal<Planta[]>([]);
+  readonly variasPlantas = computed(() => this.plantas().length > 1);
+  /** Planta a la que va el ingreso que se digita (por defecto, la principal). */
+  readonly plantaDestino = new FormControl<number | null>(null);
+  /** Proyeccion (o meta de proceso) de cada planta cuando hay varias. */
+  readonly proyeccionesPlanta = signal<{ planta: Planta; control: FormControl<number | null>; guardada: number | null }[]>([]);
+  readonly guardandoPlantaId = signal<number | null>(null);
+  readonly descontarOtrasPlantas = signal(false);
+
+  /** Etiqueta de la proyeccion de una planta segun su layout. */
+  etiquetaProyeccion(p: Planta): string {
+    return p.layout === 'META_PROCESO' ? `Proyección de proceso de ${p.nombre} (jabas)` : `Proyección de ${p.nombre} (jabas)`;
+  }
+
+  cambioProyeccionPlanta(f: { control: FormControl<number | null>; guardada: number | null }): boolean {
+    const v = f.control.value;
+    return (v === null || v === undefined || (v as unknown) === '' ? null : Number(v)) !== f.guardada;
+  }
+
   /** Filas detectadas al pegar desde Excel, pendientes de confirmar (varias variedades a la vez). */
   readonly pegado = signal<FilaPegada[]>([]);
   private readonly columnasPegadoConKilos = ['variedad', 'jabas', 'kilos', 'promedio'];
@@ -90,7 +115,9 @@ export class IngresoMateriaPrimaComponent {
 
   /** En Vid el avance se maneja por jabas: no se piden ni se muestran los kilos. */
   get columnas(): string[] {
-    return this.esVid() ? this.columnasSoloJabas : this.columnasConKilos;
+    if (!this.esVid()) return this.columnasConKilos;
+    // Con varias plantas, cada ingreso muestra a cual va (Fresco o el envio a Congelado).
+    return this.variasPlantas() ? ['variedad', 'cosecha', 'planta', 'jabas', 'actualizadoEn'] : this.columnasSoloJabas;
   }
 
   get columnasPegado(): string[] {
@@ -154,6 +181,24 @@ export class IngresoMateriaPrimaComponent {
         this.proyeccionGuardada.set(proceso.proyeccionJabas ?? null);
         this.proyeccion.setValue(proceso.proyeccionJabas ?? null);
         this.fechaProceso = proceso.fecha;
+        this.descontarOtrasPlantas.set(!!proceso.descontarOtrasPlantas);
+        if (proceso.sedeId != null) {
+          this.plantaService.listar(proceso.sedeId).subscribe({
+            next: (plantas) => {
+              const activas = plantas.filter((p) => p.activa).sort((a, b) => a.orden - b.orden || a.id - b.id);
+              this.plantas.set(activas);
+              if (activas.length > 1) {
+                this.plantaDestino.setValue(activas[0].id);
+                this.proyeccionesPlanta.set(activas.map((planta, i) => {
+                  const g = proceso.proyecciones
+                    ? proceso.proyecciones.find((x) => x.plantaId === planta.id)?.jabas ?? null
+                    : i === 0 ? proceso.proyeccionJabas ?? null : null;
+                  return { planta, control: new FormControl<number | null>(g, [Validators.min(0)]), guardada: g };
+                }));
+              }
+            }
+          });
+        }
         if (proceso.fecha) {
           this.fechaCosecha.setValue(fromIsoDateString(proceso.fecha));
           this.fechaMaximaCosecha.set(fromIsoDateString(proceso.fecha));
@@ -266,6 +311,46 @@ export class IngresoMateriaPrimaComponent {
     });
   }
 
+  guardarProyeccionPlanta(planta: Planta): void {
+    const f = this.proyeccionesPlanta().find((x) => x.planta.id === planta.id);
+    if (!f || f.control.invalid) return;
+    const bruto = f.control.value;
+    const jabas = bruto === null || bruto === undefined || (bruto as unknown) === '' ? null : Number(bruto);
+    if (jabas !== null && !Number.isFinite(jabas)) return;
+    this.guardandoPlantaId.set(planta.id);
+    this.procesoDiarioService.actualizarProyeccion(this.procesoDiarioId, jabas, planta.id).subscribe({
+      next: (proceso) => {
+        this.guardandoPlantaId.set(null);
+        const g = proceso.proyecciones?.find((x) => x.plantaId === planta.id)?.jabas ?? null;
+        this.proyeccionesPlanta.update((l) => l.map((x) => (x.planta.id === planta.id ? { ...x, guardada: g } : x)));
+        f.control.setValue(g);
+        this.snackBar.open(`Proyección de ${planta.nombre} guardada`, 'Cerrar', { duration: 2500 });
+      },
+      error: (e) => {
+        this.guardandoPlantaId.set(null);
+        this.snackBar.open(e?.error?.message ?? 'No se pudo guardar la proyección', 'Cerrar', { duration: 4000 });
+      }
+    });
+  }
+
+  /** Interruptor del dia: ¿el avance de Congelado tambien se descuenta del stock de Fresco? */
+  cambiarDescuento(activo: boolean): void {
+    const anterior = this.descontarOtrasPlantas();
+    this.descontarOtrasPlantas.set(activo);
+    this.procesoDiarioService.actualizarDescuentoPlantas(this.procesoDiarioId, activo).subscribe({
+      next: (proceso) => this.descontarOtrasPlantas.set(!!proceso.descontarOtrasPlantas),
+      error: (e) => {
+        this.descontarOtrasPlantas.set(anterior);
+        this.snackBar.open(e?.error?.message ?? 'No se pudo cambiar la opción', 'Cerrar', { duration: 4000 });
+      }
+    });
+  }
+
+  private plantaDeIngreso(): { plantaId?: number } {
+    const id = this.variasPlantas() ? this.plantaDestino.value : null;
+    return id != null ? { plantaId: id } : {};
+  }
+
   private cargarIngresos(): void {
     this.cargando.set(true);
     this.ingresoService.listar(this.procesoDiarioId).subscribe({
@@ -361,7 +446,8 @@ export class IngresoMateriaPrimaComponent {
           variedadId: f.variedadId!,
           jabas: f.jabas,
           kilos: f.kilos,
-          ...(this.esVid() ? { fechaCosecha: this.cosechaDe(f) } : {})
+          ...(this.esVid() ? { fechaCosecha: this.cosechaDe(f) } : {}),
+          ...this.plantaDeIngreso()
         })
       )
     ).subscribe({
@@ -385,6 +471,7 @@ export class IngresoMateriaPrimaComponent {
       kilos: this.esVid() ? null : ingreso.kilos
     });
     if (ingreso.fechaCosecha) this.fechaCosecha.setValue(fromIsoDateString(ingreso.fechaCosecha));
+    if (ingreso.plantaId != null && this.variasPlantas()) this.plantaDestino.setValue(ingreso.plantaId);
   }
 
   guardar(): void {
@@ -407,7 +494,8 @@ export class IngresoMateriaPrimaComponent {
         variedadId: raw.variedadId!,
         jabas: Number(raw.jabas),
         kilos: this.esVid() ? 0 : raw.kilos!,
-        ...(cosecha ? { fechaCosecha: cosecha } : {})
+        ...(cosecha ? { fechaCosecha: cosecha } : {}),
+        ...this.plantaDeIngreso()
       })
       .subscribe({
         next: () => {

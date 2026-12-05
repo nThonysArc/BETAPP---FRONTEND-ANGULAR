@@ -4,6 +4,7 @@ import { CampanaService } from '../services/campana.service';
 import { CorteService } from '../services/corte.service';
 import { IngresoMateriaPrimaService } from '../services/ingreso-materia-prima.service';
 import { MaquinaKatoService } from '../services/maquina-kato.service';
+import { PlantaService } from '../services/planta.service';
 import { MaquinaService } from '../services/maquina.service';
 import { ObservacionRapidaService } from '../services/observacion-rapida.service';
 import { ProcesoDiarioService } from '../services/proceso-diario.service';
@@ -32,6 +33,7 @@ export class OfflinePrecargaService {
   private readonly cortes = inject(CorteService);
   private readonly ingresos = inject(IngresoMateriaPrimaService);
   private readonly maquinas = inject(MaquinaService);
+  private readonly plantas = inject(PlantaService);
   private readonly katos = inject(MaquinaKatoService);
   private readonly variedades = inject(VariedadService);
   private readonly usuarios = inject(UsuarioService);
@@ -62,7 +64,9 @@ export class OfflinePrecargaService {
               lista: ok(this.cortes.listar(procesoId)),
               maquinas: ok(this.maquinas.listarPorCampana(proceso.campanaId)),
               // El reporte sin conexion tambien necesita los modulos dados de baja (planta y supervisor).
-              todasLasMaquinas: ok(this.maquinas.listarPorCampana(proceso.campanaId, true))
+              todasLasMaquinas: ok(this.maquinas.listarPorCampana(proceso.campanaId, true)),
+              // Layout y mensaje de cada planta: el avance sin conexion los necesita.
+              plantas: ok(proceso.sedeId != null ? this.plantas.listar(proceso.sedeId) : of([]))
             })
           )
         )

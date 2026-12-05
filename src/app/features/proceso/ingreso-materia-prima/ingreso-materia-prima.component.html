@@ -13,6 +13,28 @@
         <mat-card-subtitle>Jabas que se espera procesar hoy. Sale en el encabezado del reporte.</mat-card-subtitle>
       </mat-card-header>
       <mat-card-content>
+        @if (variasPlantas()) {
+          @for (f of proyeccionesPlanta(); track f.planta.id) {
+            <div class="form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>{{ etiquetaProyeccion(f.planta) }}</mat-label>
+                <input matInput [appCalculadoraSumas]="'Proyeccion' + f.planta.id" [formControl]="f.control" />
+                @if (f.control.hasError('min')) {
+                  <mat-error>No puede ser negativo</mat-error>
+                }
+              </mat-form-field>
+              <button mat-flat-button color="primary" type="button"
+                      [disabled]="f.control.invalid || !cambioProyeccionPlanta(f) || guardandoPlantaId() === f.planta.id"
+                      (click)="guardarProyeccionPlanta(f.planta)">
+                <mat-icon>save</mat-icon> Guardar
+              </button>
+            </div>
+          }
+          <mat-slide-toggle [checked]="descontarOtrasPlantas()" (change)="cambiarDescuento($event.checked)">
+            ¿Descontar avance de {{ plantas()[1].nombre }} del stock de {{ plantas()[0].nombre }}?
+          </mat-slide-toggle>
+          <p class="nota">Apagado: cada avance es independiente. Encendido: lo procesado en las otras plantas también baja el stock de {{ plantas()[0].nombre }}.</p>
+        } @else {
         <div class="form-grid">
           <mat-form-field appearance="outline">
             <mat-label>Proyección (jabas)</mat-label>
@@ -27,6 +49,7 @@
             <mat-icon>save</mat-icon> Guardar proyección
           </button>
         </div>
+        }
       </mat-card-content>
     </mat-card>
 
@@ -95,6 +118,17 @@
             <mat-error>Selecciona una variedad</mat-error>
           }
         </mat-form-field>
+
+        @if (esVid() && variasPlantas()) {
+          <mat-form-field appearance="outline">
+            <mat-label>Planta destino</mat-label>
+            <mat-select [formControl]="plantaDestino">
+              @for (p of plantas(); track p.id) {
+                <mat-option [value]="p.id">{{ p.layout === 'META_PROCESO' || !$first ? 'Envío a ' + p.nombre : p.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
 
         @if (esVid()) {
           <mat-form-field appearance="outline">
@@ -234,6 +268,11 @@
       <ng-container matColumnDef="cosecha">
         <th mat-header-cell *matHeaderCellDef>Cosecha</th>
         <td mat-cell *matCellDef="let i" data-label="Cosecha">{{ i.fechaCosecha | date: 'dd/MM/yyyy' }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="planta">
+        <th mat-header-cell *matHeaderCellDef>Planta</th>
+        <td mat-cell *matCellDef="let i" data-label="Planta">{{ i.plantaNombre }}</td>
       </ng-container>
 
       <ng-container matColumnDef="jabas">
