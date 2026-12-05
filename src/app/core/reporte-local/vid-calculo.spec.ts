@@ -1,4 +1,4 @@
-import { HoraVid, bloqueTodoAlmuerzo, calcularVid, numerarHorasVid, rendimiento, validarVid } from './vid-calculo';
+import { HoraVid, ModuloHora, bloqueTodoAlmuerzo, calcularVid, fusionarPorModuloVid, numerarHorasVid, rendimiento, validarVid } from './vid-calculo';
 import { horaVidDeCorte, slugProducto } from './reporte-local.service';
 import { Corte } from '../models/corte.model';
 
@@ -154,5 +154,39 @@ describe('armado de la hora Vid desde un corte guardado', () => {
   it('el nombre del producto da el archivo de la foto igual que el servidor', () => {
     expect(slugProducto('Vid')).toBe('vid');
     expect(slugProducto('Selección Vid')).toBe('seleccion-vid');
+  });
+
+  describe('variedades y un solo total por modulo (paridad con AvanceVidTest.java)', () => {
+    const fila = (maquinaId: number, variedad: string, jabas: number, personas = 20, obs: string | null = null): ModuloHora =>
+      ({ maquinaId, modulo: `MODULO ${maquinaId}`, variedad, personas, jabas, supervisor: maquinaId === 1 ? 'ANA' : 'LUIS', observacion: obs, almuerzo: false });
+    const hr = (numero: number, modulos: ModuloHora[]): HoraVid =>
+      ({ numero, inicio: `${7 + numero}:00:00`, fin: `${8 + numero}:00:00`, fechaCosecha: '2026-11-04', totalAjustado: null, modulos });
+
+    it('el resumen muestra solo las variedades del ultimo corte que produjo; las jabas son las del dia', () => {
+      const r = calcularVid([hr(1, [fila(1, 'Sweet Globe', 100)]), hr(2, [fila(1, 'Timco', 100)])], ctx());
+      expect(r.supervisores[0].variedades).toBe('Timco');
+      expect(r.supervisores[0].jabas).toBe(200);
+    });
+
+    it('dos variedades en la misma hora: un solo modulo, un solo total, el mismo equipo y variedades unidas', () => {
+      const filas = fusionarPorModuloVid([fila(1, 'Sweet Globe', 300), fila(1, 'Timco', 200, 20, 'fin de proceso'), fila(2, 'Timco', 100, 15)]);
+      expect(filas.length).toBe(2);
+      expect(filas[0].jabas).toBe(500);
+      expect(filas[0].personas).toBe(20);
+      expect(filas[0].variedad).toBe('Sweet Globe/Timco');
+      expect(filas[0].observacion).toBe('fin de proceso');
+
+      const r = calcularVid([hr(1, [fila(1, 'Sweet Globe', 400)]), hr(2, filas)], ctx());
+      expect(r.bloques[1].totalHora).toBe(600);
+      expect(r.bloques[1].filas.length).toBe(2);
+      expect(r.supervisores[0].variedades).toBe('Sweet Globe/Timco');
+      expect(r.supervisores[1].variedades).toBe('Timco');
+    });
+
+    it('un modulo que no trabajo en el ultimo corte no muestra variedades', () => {
+      const r = calcularVid([hr(1, [fila(1, 'Sweet Globe', 100), fila(2, 'Timco', 100)]), hr(2, [fila(1, 'Sweet Globe', 100)])], ctx());
+      expect(r.supervisores[0].variedades).toBe('Sweet Globe');
+      expect(r.supervisores[1].variedades).toBe('');
+    });
   });
 });

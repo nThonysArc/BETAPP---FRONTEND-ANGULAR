@@ -36,6 +36,34 @@ export interface ModuloHora {
   planta?: PlantaVid;
 }
 
+/**
+ * Un modulo puede pasar dos variedades en la misma hora (una fila por variedad). En el avance es UN modulo con UN
+ * total: jabas sumadas, el mismo equipo (personas: el mayor, no se suman) y las variedades que si pasaron con "/".
+ * Espejo de AvanceVid.fusionarPorModulo (servidor).
+ */
+export function fusionarPorModuloVid(filas: ModuloHora[]): ModuloHora[] {
+  const grupos = new Map<number | string, ModuloHora[]>();
+  for (const m of filas) {
+    const clave = m.maquinaId ?? m.modulo;
+    const g = grupos.get(clave);
+    if (g) g.push(m); else grupos.set(clave, [m]);
+  }
+  return [...grupos.values()].map((g) => {
+    if (g.length === 1) return g[0];
+    const primero = g[0];
+    const variedades = [...new Set(g.filter((m) => !blanco(m.variedad) && nz(m.jabas) > 0).map((m) => m.variedad.trim()))];
+    return {
+      ...primero,
+      variedad: variedades.length ? variedades.join('/') : primero.variedad,
+      personas: Math.max(...g.map((m) => m.personas)),
+      jabas: g.reduce((t, m) => t + nz(m.jabas), 0),
+      supervisor: g.map((m) => m.supervisor).find((x) => !blanco(x)) ?? primero.supervisor,
+      observacion: g.map((m) => m.observacion).find((x) => !blanco(x)) ?? primero.observacion,
+      almuerzo: g.some((m) => m.almuerzo)
+    };
+  });
+}
+
 export interface HoraVid {
   numero: number;
   inicio: string; // 'HH:mm' o 'HH:mm:ss'
@@ -290,7 +318,10 @@ export function calcularVid(entrada: HoraVid[], ctx: ContextoVid): ResultadoVid 
   const variedadesSup = new Map<string, Set<string>>();
   const nombres = new Map<string, [string, string]>();
   const plantas = new Map<string, PlantaVid>();
-  for (const h of horas) {
+  // Las variedades son las del ULTIMO corte que produjo (no las de todo el dia); las jabas, las del dia.
+  let ultimaConProduccion = -1;
+  horas.forEach((h, i) => { if (h.modulos.some((m) => nz(m.jabas) > 0)) ultimaConProduccion = i; });
+  for (const [i, h] of horas.entries()) {
     for (const m of h.modulos) {
       const sup = blanco(m.supervisor) ? SIN_SUPERVISOR : m.supervisor!.trim();
       const clave = `${sup}\u0000${m.modulo}`;
@@ -299,7 +330,9 @@ export function calcularVid(entrada: HoraVid[], ctx: ContextoVid): ResultadoVid 
       jabasSup.set(clave, (jabasSup.get(clave) ?? 0) + nz(m.jabas));
       let vars = variedadesSup.get(clave);
       if (!vars) variedadesSup.set(clave, (vars = new Set()));
-      if (!blanco(m.variedad) && nz(m.jabas) > 0) vars.add(m.variedad.trim());
+      if (i === ultimaConProduccion && !blanco(m.variedad) && nz(m.jabas) > 0) {
+        for (const v of m.variedad.split('/')) if (!blanco(v)) vars.add(v.trim());
+      }
     }
   }
   const supervisores: ResumenSupervisorVid[] = [];

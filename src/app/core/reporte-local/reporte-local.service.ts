@@ -13,7 +13,7 @@ import { ProductoService } from '../services/producto.service';
 import { respuestaAvanceLocal } from './avance-vivo-local';
 import { Imagen, cargarImagen, renderizarReportePng } from './reporte-canvas';
 import { ReporteDatos, construirDatosReporte } from './reporte-datos';
-import { HoraVid, PLANTA_UNICA, PlantaVid, numerarHorasVid } from './vid-calculo';
+import { HoraVid, PLANTA_UNICA, PlantaVid, fusionarPorModuloVid, numerarHorasVid } from './vid-calculo';
 import { AvancePlanta, PlantaAvance, construirAvancesVid } from './vid-avances';
 import { Planta } from '../models/planta.model';
 import { PlantaService } from '../services/planta.service';
@@ -88,7 +88,7 @@ export function horaVidDeCorte(
     fin: c.horaFin,
     fechaCosecha: c.fechaCosecha ?? null,
     totalAjustado: c.jabasTotalAjustado ?? null,
-    modulos: detalles.map((d) => {
+    modulos: fusionarPorModuloVid(detalles.map((d) => {
       const cm = porMaquina.get(d.maquinaId);
       return {
         maquinaId: d.maquinaId,
@@ -102,7 +102,7 @@ export function horaVidDeCorte(
         almuerzo: !!cm?.almuerzo,
         planta: plantaPorMaquina.get(d.maquinaId) ?? plantaPorDefecto
       };
-    })
+    }))
   };
 }
 
