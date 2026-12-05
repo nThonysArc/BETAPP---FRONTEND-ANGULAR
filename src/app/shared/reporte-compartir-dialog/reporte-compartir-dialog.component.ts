@@ -18,6 +18,8 @@ import { ProcesoDiarioService } from '../../core/services/proceso-diario.service
 import {
   construirMensajeReporte, esProcesoVid, mensajeDePlantilla, nombreProcesoParaMensaje, procesoPorDefecto, textoHora
 } from '../../core/utils/mensaje-reporte.util';
+import { PlantaService } from '../../core/services/planta.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { ReporteVidInfo } from '../../core/models/reporte-vid.model';
 import {
   asuntoBase, construirEml, fechaConPuntos, htmlCorreo, nombreProcesoCorreo, nuevoMessageId,
@@ -47,6 +49,7 @@ interface ContextoEnvio {
   anio: number | null;
   fecha: string;
   sede: string | null;
+  sedeId?: number | null;
 }
 
 /** Un avance para compartir: la imagen y el mensaje de una planta (en Arandano y sedes de una planta hay uno solo). */
@@ -55,6 +58,9 @@ interface ItemReporte {
   blob: Blob;
   url: string;
   mensaje: string;
+  /** Hora que va en el mensaje (para volver a convertirlo en plantilla al guardarlo como predeterminado). */
+  hora: number | null;
+  saludo: string;
 }
 
 @Component({
@@ -94,6 +100,19 @@ interface ItemReporte {
           <mat-label>Mensaje</mat-label>
           <textarea matInput rows="3" [(ngModel)]="mensaje"></textarea>
         </mat-form-field>
+        @if (puedeGuardarPredeterminado()) {
+          <div class="acciones">
+            <button mat-stroked-button type="button" [disabled]="guardandoPlantilla()" (click)="guardarPredeterminado()">
+              <mat-icon>bookmark</mat-icon> Guardar como predeterminado
+            </button>
+            @if (actual?.info?.mensajePlantilla) {
+              <button mat-button type="button" [disabled]="guardandoPlantilla()" (click)="restablecerPredeterminado()">
+                Volver al automático
+              </button>
+            }
+          </div>
+          <p class="nota">El predeterminado se guarda para {{ actual?.info?.nombre }} y se usará en los próximos reportes: la hora y el saludo cambian solos.</p>
+        }
 
         @if (correoAbierto()) {
           <section class="correo">
@@ -189,6 +208,12 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
   private readonly procesoService = inject(ProcesoDiarioService);
   private readonly campanaService = inject(CampanaService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly plantaService = inject(PlantaService);
+  private readonly auth = inject(AuthService);
+  readonly guardandoPlantilla = signal(false);
+  /** Guardar el mensaje predeterminado de una planta es del super admin (igual que en Sedes > Plantas). */
+  readonly puedeGuardarPredeterminado = computed(() =>
+    this.auth.esSuperAdmin() && !!this.items()[this.activo()]?.info && this.contexto?.sedeId != null);
 
   readonly cargando = signal(true);
   readonly error = signal<string | null>(null);
@@ -198,7 +223,7 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
   readonly urlImagen = computed(() => this.items()[this.activo()]?.url ?? '');
   readonly ampliada = signal(false);
 
-  private get actual(): ItemReporte | undefined {
+  get actual(): ItemReporte | undefined {
     return this.items()[this.activo()];
   }
 
@@ -251,8 +276,8 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
         // Producto del proceso (proceso -> campana -> producto) para nombrar el cultivo en el mensaje.
         producto: this.procesoService.obtener(id).pipe(
           switchMap((p) => this.campanaService.obtener(p.campanaId).pipe(
-            map((c) => ({ ...c, fecha: p.fecha, sede: p.sedeNombre ?? null })))),
-          map((c) => ({ producto: c.productoNombre, anio: c.anio ?? null, fecha: c.fecha, sede: c.sede })),
+            map((c) => ({ ...c, fecha: p.fecha, sede: p.sedeNombre ?? null, sedeId: p.sedeId ?? null })))),
+          map((c) => ({ producto: c.productoNombre, anio: c.anio ?? null, fecha: c.fecha, sede: c.sede, sedeId: c.sedeId })),
           catchError(() => of(null))
         )
       }))
@@ -275,6 +300,8 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
           info,
           blob,
           url: URL.createObjectURL(blob),
+          hora: info?.ultimaHora ?? ultima,
+          saludo: saludoSegunHora(new Date()),
           mensaje: this.mensajeInicial(info, varias, info?.ultimaHora ?? ultima, producto, vid, avance?.plantilla)
         })));
         this.activo.set(0);
@@ -315,6 +342,58 @@ export class ReporteCompartirDialogComponent implements OnDestroy {
       producto?.sede,
       varias && info && !info.principal ? info.nombre : null
     );
+  }
+
+  /**
+   * Convierte el mensaje que se ve en plantilla (saludo, hora, planta y sede pasan a {variables}) y la guarda en la
+   * planta: asi el siguiente reporte arranca con este texto, con la hora y el saludo de ese momento.
+   */
+  guardarPredeterminado(): void {
+    const item = this.actual;
+    const sedeId = this.contexto?.sedeId;
+    if (!item?.info || sedeId == null) return;
+    let t = item.mensaje.trim();
+    const reemplazos: [string | null | undefined, string][] = [
+      [item.hora != null ? textoHora(item.hora) : null, '{hora}'],
+      [this.contexto?.sede, '{sede}'],
+      [item.info.nombre, '{planta}'],
+      [item.saludo, '{saludo}']
+    ];
+    for (const [texto, variable] of reemplazos) {
+      if (texto) t = t.split(texto).join(variable);
+    }
+    this.guardarPlantilla(item.info, t.slice(0, 300) || null, sedeId, 'Mensaje predeterminado guardado');
+  }
+
+  restablecerPredeterminado(): void {
+    const item = this.actual;
+    const sedeId = this.contexto?.sedeId;
+    if (!item?.info || sedeId == null) return;
+    this.guardarPlantilla(item.info, null, sedeId, 'Volverá el mensaje automático');
+  }
+
+  private guardarPlantilla(info: ReporteVidInfo, plantilla: string | null, sedeId: number, aviso: string): void {
+    this.guardandoPlantilla.set(true);
+    this.plantaService.listar(sedeId, true).pipe(
+      switchMap((plantas) => {
+        const p = plantas.find((x) => x.id === info.plantaId);
+        if (!p) throw new Error('planta');
+        return this.plantaService.actualizar(p.id, {
+          sedeId, nombre: p.nombre, orden: p.orden, layout: p.layout, mensajePlantilla: plantilla
+        });
+      })
+    ).subscribe({
+      next: () => {
+        info.mensajePlantilla = plantilla;
+        this.items.update((l) => [...l]);
+        this.guardandoPlantilla.set(false);
+        this.snackBar.open(aviso, 'Cerrar', { duration: 3000 });
+      },
+      error: (e) => {
+        this.guardandoPlantilla.set(false);
+        this.snackBar.open(e?.error?.message ?? 'No se pudo guardar el mensaje predeterminado', 'Cerrar', { duration: 4000 });
+      }
+    });
   }
 
   ngOnDestroy(): void {
